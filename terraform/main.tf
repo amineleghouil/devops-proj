@@ -36,3 +36,32 @@ resource "render_web_service" "api" {
   }
 }
 
+resource "render_static_site" "frontend" {
+  name           = "gestion-rh-frontend"
+  repo_url       = var.repository_url
+  branch         = var.repository_branch
+  root_directory = "frontend"
+  build_command  = "npm ci && npm run build"
+  publish_path   = "dist"
+  auto_deploy    = true
+
+  env_vars = {
+    NODE_VERSION      = { value = "22" }
+    SKIP_INSTALL_DEPS = { value = "true" }
+    VITE_API_URL      = { value = var.api_url == "" ? "" : "${trimsuffix(var.api_url, "/")}/api" }
+  }
+
+  routes = [{
+    type        = "rewrite"
+    source      = "/*"
+    destination = "/index.html"
+  }]
+}
+
+output "frontend_url" {
+  value = render_static_site.frontend.url
+}
+
+output "api_url" {
+  value = render_web_service.api.url
+}
