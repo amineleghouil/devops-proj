@@ -1,21 +1,21 @@
-import { Navigate, Outlet } from "react-router-dom";
+import { Navigate, Outlet, useLocation } from "react-router-dom";
+import { getSession, ADMIN_ONLY_PATHS } from "./auth/session";
 
 const ProtectedRoute = ({ allowedRoles }) => {
-  const token = localStorage.getItem("token");
-  const userString = localStorage.getItem("user");
-  const user = userString ? JSON.parse(userString) : null;
+  const location = useLocation();
+  const { isAuthenticated, role } = getSession();
 
-  // 1. Rediriger vers /login si aucun token n'est présent
-  if (!token) {
+  if (!isAuthenticated) {
     return <Navigate to="/login" replace />;
   }
 
-  // 2. Vérification des rôles (si spécifiés, ex: "admin")
-  if (allowedRoles && user && !allowedRoles.includes(user.role)) {
+  const needsAdmin = Boolean(allowedRoles) || ADMIN_ONLY_PATHS.includes(location.pathname);
+  const roles = allowedRoles || ["admin"];
+
+  if (needsAdmin && !roles.includes(role)) {
     return <Navigate to="/dashboard" replace />;
   }
 
-  // 3. Afficher les routes enfants si l'utilisateur est autorisé
   return <Outlet />;
 };
 

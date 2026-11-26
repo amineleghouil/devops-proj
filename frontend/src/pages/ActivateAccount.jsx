@@ -119,7 +119,7 @@ function ActivateAccount() {
             S
           </div>
           <h1 className="text-3xl font-extrabold tracking-tight text-slate-900">
-            Stratox<span className="text-blue-600">HR</span>
+            Designet<span className="text-blue-600">HR</span>
           </h1>
           <p className="text-sm font-semibold text-slate-500 mt-1 uppercase tracking-wider">
             Portail Collaborateur Sécurisé
@@ -313,7 +313,7 @@ function ActivateAccount() {
         </div>
 
         <p className="mt-6 text-center text-xs text-slate-400">
-          StratoxHR © {new Date().getFullYear()} — Solution RH Entreprise & Zéro Connaissance
+          DesignetHR © {new Date().getFullYear()} — Solution RH Entreprise & Zéro Connaissance
         </p>
 
       </div>

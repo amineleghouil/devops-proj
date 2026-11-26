@@ -44,13 +44,13 @@ async function testSend() {
     console.log("✅ Connexion SMTP établie avec succès !");
 
     console.log(`⏳ Envoi de l'e-mail de test à ${recipient}...`);
-    const fromName = process.env.EMAIL_FROM_NAME || "StratoxHR";
+    const fromName = process.env.EMAIL_FROM_NAME || "DesignetHR";
     const info = await transporter.sendMail({
       from: `"${fromName}" <${user}>`,
       to: recipient,
       replyTo: user,
-      subject: "StratoxHR - Test d'envoi",
-      text: `Bonjour,\n\nCeci est un email de test valide envoye depuis StratoxHR pour confirmer la configuration de messagerie.\n\nAdresse utilisee : ${user}\nDate : ${new Date().toLocaleString()}`,
+      subject: "DesignetHR - Test d'envoi",
+      text: `Bonjour,\n\nCeci est un email de test valide envoye depuis DesignetHR pour confirmer la configuration de messagerie.\n\nAdresse utilisee : ${user}\nDate : ${new Date().toLocaleString()}`,
       html: `
         <div style="font-family: sans-serif; padding: 24px; background: #f8fafc; border-radius: 12px; border: 1px solid #e2e8f0; max-width: 500px;">
           <h2 style="color: #2563eb; margin-top: 0;">Test d'envoi réussi</h2>
@@ -59,7 +59,7 @@ async function testSend() {
             ${user}
           </p>
           <p style="color: #475569; font-size: 14px;">
-            Le système d'invitation de <strong>StratoxHR</strong> est maintenant opérationnel.
+            Le système d'invitation de <strong>DesignetHR</strong> est maintenant opérationnel.
           </p>
         </div>
       `,

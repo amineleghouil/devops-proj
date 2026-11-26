@@ -1,193 +1,330 @@
 const Department = require("../models/Department");
+const Position = require("../models/Position");
+const Employee = require("../models/Employee");
+const User = require("../models/User");
+
+const MANAGER_ADMIN_FIELDS = "matricule nom prenom email name role";
+const MANAGER_PUBLIC_FIELDS = "nom prenom name";
+
+// Champs autorisés uniquement
+const sanitize = (b) => {
+  const data = {};
+  if (b.name !== undefined) data.name = String(b.name).trim();
+  if (b.description !== undefined) data.description = String(b.description).trim();
+  if (b.active !== undefined) data.active = Boolean(b.active);
+  if (b.manager !== undefined) data.manager = b.manager || null;
+  if (b.site !== undefined) data.site = String(b.site).trim();
+  if (b.budgetAlloue !== undefined) data.budgetAlloue = String(b.budgetAlloue).trim();
+  return data;
+};
+
+// Vérifie si le responsable existe (soit un employé, soit un utilisateur admin)
+const managerExists = async (id) => {
+  if (!id) return { exists: true, model: null };
+  const isEmployee = await Employee.exists({ _id: id });
+  if (isEmployee) return { exists: true, model: "Employee" };
+  const isAdminUser = await User.exists({ _id: id, role: "admin" });
+  if (isAdminUser) return { exists: true, model: "User" };
+  return { exists: false, model: null };
+};
+
+// Vérifie si le responsable est un administrateur
+// Un employé régulier ne peut diriger qu'un seul département et doit y occuper un poste.
+// Un administrateur peut diriger plusieurs départements sans obligation d'y occuper un poste ni d'être employé.
+const isManagerAdmin = async (managerId) => {
+  if (!managerId) return false;
+
+  // 1. L'ID est directement un compte utilisateur admin
+  const userDirect = await User.findOne({ _id: managerId, role: "admin" });
+  if (userDirect) return true;
+
+  // 2. L'ID est un employé dont le compte utilisateur lié est admin
+  const emp = await Employee.findById(managerId);
+  if (emp) {
+    const linkedUser = await User.findOne({
+      $or: [{ employee: emp._id }, { email: emp.email.toLowerCase() }],
+    });
+    if (linkedUser && linkedUser.role === "admin") return true;
+  }
+
+  return false;
+};
+
+// Vérifie si un collaborateur occupe un poste rattaché au département spécifié
+const hasPositionInDepartment = async (employeeId, departmentId, departmentName) => {
+  if (!employeeId) return false;
+  const emp = await Employee.findById(employeeId).populate("position");
+  if (!emp || !emp.position) return false;
+
+  const posDeptId = String(emp.position.department?._id || emp.position.department);
+  if (departmentId && posDeptId === String(departmentId)) {
+    return true;
+  }
+  if (departmentName && emp.departement?.toLowerCase() === departmentName.toLowerCase()) {
+    return true;
+  }
+  return false;
+};
+
+// Calcul des statistiques par département
+const computeStats = async () => {
+  const [positions, counts] = await Promise.all([
+    Position.find().select("department status isOpen active employee").lean(),
+    Employee.aggregate([
+      { $match: { position: { $ne: null } } },
+      { $group: { _id: "$position", count: { $sum: 1 } } },
+    ]),
+  ]);
+
+  const byPosition = new Map(counts.map((c) => [String(c._id), c.count]));
+  const stats = new Map();
+
+  for (const p of positions) {
+    const key = String(p.department);
+    const s = stats.get(key) || {
+      effectif: 0,
+      postesCount: 0,
+      postesOuverts: 0,
+      postesOccupes: 0,
+    };
+    s.postesCount += 1;
+    s.effectif += byPosition.get(String(p._id)) || (p.employee ? 1 : 0);
+
+    const isPosOpen = p.status === "OPEN" || (!p.employee && p.isOpen);
+    if (isPosOpen && p.active !== false) {
+      s.postesOuverts += 1;
+    } else {
+      s.postesOccupes += 1;
+    }
+    stats.set(key, s);
+  }
+
+  return stats;
+};
+
+const EMPTY_STATS = {
+  effectif: 0,
+  postesCount: 0,
+  postesOuverts: 0,
+  postesOccupes: 0,
+};
+
+const formatManager = (d) => {
+  if (!d.manager) return null;
+  const m = d.manager;
+  const isUser = d.managerModel === "User" || m.role === "admin";
+  return {
+    _id: m._id,
+    nom: m.nom || m.name || "",
+    prenom: m.prenom || "",
+    name: m.name || `${m.prenom || ""} ${m.nom || ""}`.trim(),
+    email: m.email || "",
+    matricule: m.matricule || null,
+    role: m.role || (isUser ? "admin" : "employe"),
+    isUser,
+  };
+};
+
+const formatPublicManager = (d) => {
+  if (!d.manager) return null;
+  const m = d.manager;
+  return {
+    _id: m._id,
+    nom: m.nom || m.name || "",
+    prenom: m.prenom || "",
+    name: m.name || `${m.prenom || ""} ${m.nom || ""}`.trim(),
+  };
+};
+
+// Consultation des départements (Public pour visiteurs + vue enrichie pour admins)
 const getDepartments = async (req, res) => {
   try {
-    let departments = await Department.find()
-      .populate("manager", "matricule nom prenom email")
-      .sort({ createdAt: 1 });
+    const isAdmin = req.user && req.user.role === "admin";
+    const filter = isAdmin ? {} : { active: true };
+    const populateFields = isAdmin ? MANAGER_ADMIN_FIELDS : MANAGER_PUBLIC_FIELDS;
 
-    if (departments.length === 0) {
-      const initialDepartments = [
-        {
-          name: "Ingénierie & Produit",
-          description: "Tech Hub Paris & Lyon",
-          site: "Lyon Tech",
-          managerNom: "Marc Delaunay",
-          managerTitre: "VP Engineering & CPO",
-          managerEmail: "m.delaunay@acme.eu",
-          budgetAlloue: "4.8M€",
-          effectif: 380,
-          recrutementPostes: 14,
-          capaciteJauge: 92,
-          sousEquipes: [
-            { nom: "Frontend", count: 94 },
-            { nom: "Backend & Cloud", count: 162 },
-            { nom: "Data & IA", count: 76 },
-            { nom: "UX/UI Design", count: 48 },
-          ],
-          santeRH: "Excellente",
-          active: true,
-        },
-        {
-          name: "Ventes & Dév. Commercial",
-          description: "Multi-sites & Terrain",
-          site: "Paris HQ",
-          managerNom: "Émilie Vasseur",
-          managerTitre: "Chief Revenue Officer",
-          managerEmail: "e.vasseur@acme.eu",
-          budgetAlloue: "3.2M€",
-          effectif: 260,
-          recrutementPostes: 9,
-          capaciteJauge: 88,
-          sousEquipes: [
-            { nom: "Grands Comptes", count: 85 },
-            { nom: "PME & Inbound", count: 120 },
-            { nom: "SDR & BDR", count: 55 },
-          ],
-          santeRH: "Alignée",
-          active: true,
-        },
-        {
-          name: "Marketing & Communication",
-          description: "Paris HQ & Remote",
-          site: "Remote",
-          managerNom: "Thomas Leroy",
-          managerTitre: "Directeur Brand & Growth",
-          managerEmail: "t.leroy@acme.eu",
-          budgetAlloue: "1.9M€",
-          effectif: 110,
-          recrutementPostes: 4,
-          capaciteJauge: 95,
-          sousEquipes: [
-            { nom: "Acquisition Paid", count: 38 },
-            { nom: "Brand & RP", count: 42 },
-            { nom: "Content & Event", count: 30 },
-          ],
-          santeRH: "4.8/5",
-          active: true,
-        },
-        {
-          name: "RH & Talents",
-          description: "Paris HQ & Régions",
-          site: "Paris HQ",
-          managerNom: "Sophie Maréchal",
-          managerTitre: "Directrice des RH",
-          managerEmail: "s.marechal@acme.eu",
-          budgetAlloue: "1.2M€",
-          effectif: 45,
-          recrutementPostes: 2,
-          capaciteJauge: 96,
-          sousEquipes: [
-            { nom: "Talent Acquisition", count: 18 },
-            { nom: "Paie & Social", count: 15 },
-            { nom: "Formation & QVT", count: 12 },
-          ],
-          santeRH: "100%",
-          active: true,
-        },
-        {
-          name: "Finance & Juridique",
-          description: "Paris HQ Siège",
-          site: "Paris HQ",
-          managerNom: "Alexandre Benali",
-          managerTitre: "Chief Financial Officer",
-          managerEmail: "a.benali@acme.eu",
-          budgetAlloue: "2.1M€",
-          effectif: 65,
-          recrutementPostes: 1,
-          capaciteJauge: 98,
-          sousEquipes: [
-            { nom: "Contrôle de Gestion", count: 24 },
-            { nom: "Comptabilité Générale", count: 26 },
-            { nom: "Affaires Juridiques & DPO", count: 15 },
-          ],
-          santeRH: "Audit Conforme",
-          active: true,
-        },
-        {
-          name: "Support & Customer Success",
-          description: "Nantes & Remote",
-          site: "Remote",
-          managerNom: "Clara Dupuis",
-          managerTitre: "Directrice CSAT & Support",
-          managerEmail: "c.dupuis@acme.eu",
-          budgetAlloue: "2.4M€",
-          effectif: 190,
-          recrutementPostes: 4,
-          capaciteJauge: 89,
-          sousEquipes: [
-            { nom: "Support Niveaux 1 & 2", count: 92 },
-            { nom: "Customer Success Key Accounts", count: 64 },
-            { nom: "Onboarding Clients", count: 34 },
-          ],
-          santeRH: "99.2% SLA",
-          active: true,
-        },
-      ];
-      departments = await Department.insertMany(initialDepartments);
-    }
+    const [departments, stats] = await Promise.all([
+      Department.find(filter)
+        .populate("manager", populateFields)
+        .sort({ name: 1 })
+        .lean(),
+      computeStats(),
+    ]);
 
-    res.json(departments);
+    const result = departments.map((d) => {
+      const depStats = stats.get(String(d._id)) || EMPTY_STATS;
+      if (isAdmin) {
+        return {
+          ...d,
+          manager: formatManager(d),
+          ...depStats,
+        };
+      }
+      return {
+        _id: d._id,
+        name: d.name,
+        description: d.description,
+        site: d.site,
+        active: d.active,
+        manager: formatPublicManager(d),
+        ...depStats,
+      };
+    });
+
+    res.json(result);
   } catch (error) {
     res.status(500).json({ message: error.message });
   }
 };
+
+// Route publique explicite (pour rétrocompatibilité)
+const getPublicDepartments = async (req, res) => {
+  return getDepartments(req, res);
+};
+
+// Création d'un département (Admin uniquement)
 const createDepartment = async (req, res) => {
   try {
-    const existing =
-      await Department.findOne({ name: req.body.name });
-    if (existing) {
-      return res.status(409).json({
-        message: "Ce departement existe deja"
-      });
+    const data = sanitize(req.body);
+    if (!data.name) {
+      return res.status(400).json({ message: "Le nom du département est obligatoire." });
     }
-    const department =
-      await Department.create(req.body);
-    res.status(201).json({
-      message: "Departement cree",
-      department
-    });
+
+    if (await Department.exists({ name: data.name })) {
+      return res.status(409).json({ message: "Ce département existe déjà." });
+    }
+
+    if (data.manager) {
+      const check = await managerExists(data.manager);
+      if (!check.exists) {
+        return res.status(400).json({ message: "Le responsable choisi n'existe pas." });
+      }
+      data.managerModel = check.model;
+
+      // Règle : Distinguer chef employé vs chef administrateur
+      const isAdminManager = await isManagerAdmin(data.manager);
+      if (!isAdminManager) {
+        // 1. Un employé standard ne peut diriger qu'un seul département
+        const existingDept = await Department.findOne({ manager: data.manager });
+        if (existingDept) {
+          return res.status(400).json({
+            message: `Cet employé est déjà chef du département "${existingDept.name}". Un employé standard ne peut diriger qu'un seul département à la fois (seul un administrateur peut diriger plusieurs départements).`,
+          });
+        }
+
+        // 2. Règle : Les chefs départements choisis doivent avoir une position dans ce département ou être admin
+        const inDept = await hasPositionInDepartment(data.manager, null, data.name);
+        if (!inDept) {
+          return res.status(400).json({
+            message: "Désignation refusée : le chef de département doit obligatoirement occuper un poste au sein de ce département (ou être administrateur).",
+          });
+        }
+      }
+    } else {
+      data.manager = null;
+      data.managerModel = "Employee";
+    }
+
+    const department = await Department.create(data);
+    res.status(201).json({ message: "Département créé avec succès", department });
   } catch (error) {
     res.status(400).json({ message: error.message });
   }
 };
+
+// Modification d'un département (Admin uniquement)
 const updateDepartment = async (req, res) => {
   try {
-    const department =
-      await Department.findByIdAndUpdate(
-        req.params.id,
-        req.body,
-        { new: true, runValidators: true }
-      );
-    if (!department) {
-      return res.status(404).json({
-        message: "Departement introuvable"
-      });
+    const data = sanitize(req.body);
+    if (data.name !== undefined && !data.name) {
+      return res.status(400).json({ message: "Le nom du département est obligatoire." });
     }
-    res.json({
-      message: "Departement modifie",
-      department
+
+    if (data.name) {
+      const duplicate = await Department.exists({
+        name: data.name,
+        _id: { $ne: req.params.id },
+      });
+      if (duplicate) {
+        return res.status(409).json({ message: "Ce département existe déjà." });
+      }
+    }
+
+    if (data.manager) {
+      const check = await managerExists(data.manager);
+      if (!check.exists) {
+        return res.status(400).json({ message: "Le responsable choisi n'existe pas." });
+      }
+      data.managerModel = check.model;
+
+      // Règle : Distinguer chef employé vs chef administrateur
+      const isAdminManager = await isManagerAdmin(data.manager);
+      if (!isAdminManager) {
+        // 1. Un employé standard ne peut diriger qu'un seul département
+        const existingDept = await Department.findOne({
+          manager: data.manager,
+          _id: { $ne: req.params.id },
+        });
+        if (existingDept) {
+          return res.status(400).json({
+            message: `Cet employé est déjà chef du département "${existingDept.name}". Un employé standard ne peut diriger qu'un seul département à la fois (seul un administrateur peut diriger plusieurs départements).`,
+          });
+        }
+
+        // 2. Règle : Les chefs départements choisis doivent avoir une position dans ce département ou être admin
+        const inDept = await hasPositionInDepartment(data.manager, req.params.id, data.name);
+        if (!inDept) {
+          return res.status(400).json({
+            message: "Désignation refusée : le chef de département doit obligatoirement occuper un poste au sein de ce département (ou être administrateur).",
+          });
+        }
+      }
+    } else if (data.manager === null || data.manager === "") {
+      data.manager = null;
+      data.managerModel = "Employee";
+    }
+
+    const department = await Department.findByIdAndUpdate(req.params.id, data, {
+      new: true,
+      runValidators: true,
     });
+    if (!department) {
+      return res.status(404).json({ message: "Département introuvable." });
+    }
+
+    res.json({ message: "Département modifié avec succès", department });
   } catch (error) {
     res.status(400).json({ message: error.message });
   }
 };
+
+// Suppression d'un département (Admin uniquement)
 const deleteDepartment = async (req, res) => {
   try {
-    const department =
-      await Department.findByIdAndDelete(req.params.id);
-    if (!department) {
-      return res.status(404).json({
-        message: "Departement introuvable"
+    const postesCount = await Position.countDocuments({ department: req.params.id });
+    if (postesCount > 0) {
+      return res.status(409).json({
+        message: `Suppression impossible : ${postesCount} poste(s) sont rattachés à ce département. Veuillez d'abord supprimer ou réaffecter ces postes.`,
       });
     }
-    res.json({ message: "Departement supprime" });
+
+    const department = await Department.findByIdAndDelete(req.params.id);
+    if (!department) {
+      return res.status(404).json({ message: "Département introuvable." });
+    }
+
+    res.json({ message: "Département supprimé avec succès." });
   } catch (error) {
     res.status(400).json({ message: error.message });
   }
 };
+
 module.exports = {
   getDepartments,
+  getPublicDepartments,
   createDepartment,
   updateDepartment,
-  deleteDepartment
+  deleteDepartment,
+  isManagerAdmin,
+  hasPositionInDepartment,
 };

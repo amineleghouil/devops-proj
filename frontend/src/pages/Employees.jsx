@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { 
-  Plus, Trash2, Edit, X, Mail, Phone, 
+  Plus, Trash2, Edit, X, Phone, 
   Send, ShieldCheck, ShieldAlert, ShieldOff, 
   UserX, UserCheck, UserPlus, Clock, CheckCircle2, 
   AlertTriangle 
@@ -21,6 +21,18 @@ function Employees() {
   // État du modal d'information : Rôle admin terminé, en attente d'activation par l'employé
   const [completionModalInfo, setCompletionModalInfo] = useState(null);
 
+  // New state for department and position options
+  const [departmentsList, setDepartmentsList] = useState([]);
+  const [positionsList, setPositionsList] = useState([]);
+  // Fetch department and position lists for the select options
+  useEffect(() => {
+    api.get("/departments")
+      .then(res => setDepartmentsList(res.data))
+      .catch(err => console.error("Erreur chargement départements", err));
+    api.get("/positions")
+      .then(res => setPositionsList(Array.isArray(res.data) ? res.data : []))
+      .catch(err => console.error("Erreur chargement postes", err));
+  }, []);
   // Initialisation de tous les champs selon le schéma Mongoose
   const initialFormState = {
     matricule: "",
@@ -29,12 +41,13 @@ function Employees() {
     email: "",
     telephone: "",
     adresse: "",
+    position: "",
     poste: "",
-    departement: "Engineering",
+    departement: "",
     typeContrat: "CDI",
     dateEmbauche: "",
     salaire: 0,
-    statut: "Actif",
+    statut: "Inactif",
     sendInvitation: true,
     role: "employe",
   };
@@ -83,6 +96,7 @@ function Employees() {
       email: emp.email || "",
       telephone: emp.telephone || "",
       adresse: emp.adresse || "",
+      position: emp.position?._id || emp.position || "",
       poste: emp.poste || "",
       departement: emp.departement || "Engineering",
       typeContrat: emp.typeContrat || "CDI",
@@ -221,26 +235,20 @@ function Employees() {
   });
 
   return (
-    <div className="flex min-h-screen bg-[#F8FAFC] font-sans text-slate-800">
-      
-      {/* MAIN CONTENT AREA */}
-      <div className="flex-1 flex flex-col min-w-0 overflow-y-auto">
-
-        <main className="p-8 space-y-6 max-w-[1600px]">
-          
+    <div className="space-y-6">
           {/* Header */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
-              <h1 className="text-2xl font-extrabold text-slate-900">Répertoire des Employés</h1>
-              <p className="text-slate-500 text-sm mt-1">
-                Gérez vos équipes, invitations Zero Knowledge et accès sécurisés.
+              <h1 className="page-title text-3xl font-bold text-stone-900">Répertoire des collaborateurs</h1>
+              <p className="text-stone-500 text-sm mt-1">
+                Gérez vos équipes, invitations et accès sécurisés.
               </p>
             </div>
 
             {user.role === "admin" && (
               <button
                 onClick={handleOpenCreateModal}
-                className="inline-flex items-center gap-2 px-5 py-3 bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm rounded-xl transition-all shadow-md shadow-blue-500/20"
+                className="inline-flex items-center gap-2 px-5 py-3 bg-orange-800 hover:bg-orange-900 text-white font-bold text-sm rounded-xl transition-all"
               >
                 <Plus className="w-5 h-5" /> Ajouter un employé
               </button>
@@ -282,63 +290,33 @@ function Employees() {
             />
           </div>
 
-          {/* TABLEAU */}
-          <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+          <div className="data-stack">
             {loading ? (
-              <div className="p-12 text-center text-slate-500 font-semibold animate-pulse">Chargement des données...</div>
+              <div className="data-card text-center text-stone-500 font-semibold animate-pulse">Chargement des données...</div>
             ) : filteredEmployees.length === 0 ? (
-              <div className="p-12 text-center text-slate-500">Aucun employé trouvé.</div>
+              <div className="data-card text-center text-stone-500">Aucun employé trouvé.</div>
             ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-left border-collapse">
-                  <thead>
-                    <tr className="bg-slate-50/70 border-b border-slate-200/80 text-[11px] font-bold text-slate-400 uppercase tracking-wider">
-                      <th className="py-4 px-6">Employé</th>
-                      <th className="py-4 px-6">Matricule</th>
-                      <th className="py-4 px-6">Département & Poste</th>
-                      <th className="py-4 px-6">Statut RH</th>
-                      <th className="py-4 px-6">Accès Système</th>
-                      <th className="py-4 px-6">Contact</th>
-                      {user.role === "admin" && <th className="py-4 px-6 text-right">Actions</th>}
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100 text-sm font-medium">
-                    {filteredEmployees.map((emp) => {
+              filteredEmployees.map((emp) => {
                       const userAccount = emp.userAccount;
                       const isActing = actionLoadingId === emp._id;
 
                       return (
-                        <tr key={emp._id} className="hover:bg-slate-50/80 transition-all">
-                          
-                          {/* Nom & Email */}
-                          <td className="py-4 px-6">
-                            <div className="flex items-center gap-3">
-                              <div className="w-10 h-10 rounded-full bg-blue-100 text-blue-700 flex items-center justify-center font-bold">
+                        <article key={emp._id} className="data-card grid grid-cols-1 lg:grid-cols-[1.4fr_0.8fr_0.9fr_auto] gap-4 items-center">
+                          <div className="flex items-center gap-3 min-w-0">
+                              <div className="w-11 h-11 rounded-2xl bg-teal-100 text-teal-800 flex items-center justify-center font-bold shrink-0">
                                 {emp.prenom?.charAt(0)}{emp.nom?.charAt(0)}
                               </div>
-                              <div>
-                                <p className="font-bold text-slate-900">{emp.prenom} {emp.nom}</p>
-                                <p className="text-xs text-slate-400">{emp.email}</p>
+                              <div className="min-w-0">
+                                <p className="font-bold text-[#14221F]">{emp.prenom} {emp.nom}</p>
+                                <p className="text-xs text-stone-500 truncate">{emp.email}</p>
+                                <p className="text-[11px] font-mono text-teal-800 mt-1">{emp.matricule}</p>
                               </div>
-                            </div>
-                          </td>
+                          </div>
 
-                          {/* Matricule */}
-                          <td className="py-4 px-6">
-                            <span className="font-mono text-xs font-bold bg-slate-100 px-2 py-1 rounded text-slate-700">
-                              {emp.matricule}
-                            </span>
-                          </td>
-
-                          {/* Poste & Département */}
-                          <td className="py-4 px-6">
-                            <p className="font-semibold text-slate-800">{emp.poste}</p>
-                            <p className="text-xs text-slate-400">{emp.departement}</p>
-                          </td>
-
-                          {/* Statut RH & Contrat */}
-                          <td className="py-4 px-6 space-y-1">
-                            <div>
+                          <div>
+                            <p className="font-semibold text-stone-800">{emp.poste}</p>
+                            <p className="text-xs text-stone-500">{emp.departement}</p>
+                            <div className="mt-2 flex flex-wrap gap-1.5">
                               <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold ${
                                 emp.statut === "Actif" ? "bg-emerald-50 text-emerald-700 border border-emerald-200" :
                                 emp.statut === "En congé" ? "bg-amber-50 text-amber-700 border border-amber-200" :
@@ -346,16 +324,13 @@ function Employees() {
                               }`}>
                                 {emp.statut}
                               </span>
-                            </div>
-                            <div>
-                              <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 text-slate-600">
+                              <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-stone-100 text-stone-600">
                                 {emp.typeContrat}
                               </span>
                             </div>
-                          </td>
+                          </div>
 
-                          {/* Accès Système & Statut Compte */}
-                          <td className="py-4 px-6">
+                          <div className="space-y-1.5">
                             {userAccount?.status === "active" ? (
                               <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
                                 <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
@@ -375,31 +350,26 @@ function Employees() {
                                 Suspendu
                               </span>
                             ) : (
-                              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-slate-100 text-slate-500 border border-slate-200">
-                                <ShieldOff className="w-3.5 h-3.5 text-slate-400" />
+                              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-stone-100 text-stone-500 border border-stone-200">
+                                <ShieldOff className="w-3.5 h-3.5 text-stone-400" />
                                 Non invité
                               </span>
                             )}
-                          </td>
+                            {emp.telephone && (
+                              <div className="flex items-center gap-1.5 text-xs text-stone-500">
+                                <Phone className="w-3.5 h-3.5" /> {emp.telephone}
+                              </div>
+                            )}
+                          </div>
 
-                          {/* Contact */}
-                          <td className="py-4 px-6 text-slate-500 text-xs space-y-0.5">
-                            <div className="flex items-center gap-1.5"><Mail className="w-3.5 h-3.5" /> {emp.email}</div>
-                            {emp.telephone && <div className="flex items-center gap-1.5"><Phone className="w-3.5 h-3.5" /> {emp.telephone}</div>}
-                          </td>
-
-                          {/* Actions Admin */}
                           {user.role === "admin" && (
-                            <td className="py-4 px-6 text-right">
-                              <div className="flex items-center justify-end gap-1">
-                                
-                                {/* Action Compte / Invitation */}
+                            <div className="flex items-center justify-end gap-1">
                                 {!userAccount ? (
                                   <button
                                     onClick={() => handleInvite(emp._id)}
                                     disabled={isActing}
                                     title="Inviter (Créer compte Zero Knowledge)"
-                                    className="p-2 text-blue-600 hover:bg-blue-50 rounded-lg transition-all"
+                                    className="p-2 text-teal-700 hover:bg-teal-50 rounded-lg transition-all"
                                   >
                                     <UserPlus className="w-4 h-4" />
                                   </button>
@@ -432,16 +402,14 @@ function Employees() {
                                   </button>
                                 )}
 
-                                {/* Modifier Fiche */}
                                 <button 
                                   onClick={() => handleOpenEditModal(emp)} 
-                                  className="p-2 text-slate-600 hover:bg-slate-100 rounded-lg transition-all" 
+                                  className="p-2 text-stone-600 hover:bg-stone-100 rounded-lg transition-all" 
                                   title="Modifier"
                                 >
                                   <Edit className="w-4 h-4" />
                                 </button>
 
-                                {/* Supprimer Fiche */}
                                 <button 
                                   onClick={() => handleDelete(emp._id)} 
                                   className="p-2 text-rose-600 hover:bg-rose-50 rounded-lg transition-all" 
@@ -449,20 +417,13 @@ function Employees() {
                                 >
                                   <Trash2 className="w-4 h-4" />
                                 </button>
-
-                              </div>
-                            </td>
+                            </div>
                           )}
-                        </tr>
+                        </article>
                       );
-                    })}
-                  </tbody>
-                </table>
-              </div>
+                    })
             )}
           </div>
-        </main>
-      </div>
 
       {/* MODALE D'AJOUT / MODIFICATION COMPLÈTE */}
       {isModalOpen && (
@@ -488,17 +449,15 @@ function Employees() {
                   <label className="flex items-start gap-3 cursor-pointer select-none">
                     <input
                       type="checkbox"
-                      checked={formData.sendInvitation}
-                      onChange={(e) => setFormData({ ...formData, sendInvitation: e.target.checked })}
+                      checked={true}
+                      disabled
                       className="mt-0.5 h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
                     />
                     <div>
                       <span className="text-xs font-bold text-slate-800">
                         Créer un accès utilisateur et envoyer automatiquement l'e-mail d'invitation
                       </span>
-                      <p className="text-[11px] text-slate-500 mt-0.5">
-                        🔒 <strong>Principe Zero Knowledge</strong> : Le serveur génère un jeton sécurisé à durée limitée (48h). L'employé définira son propre mot de passe personnalisé.
-                      </p>
+                      
                     </div>
                   </label>
 
@@ -526,11 +485,8 @@ function Employees() {
                 </div>
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1">Statut RH</label>
-                  <select value={formData.statut} onChange={(e) => setFormData({...formData, statut: e.target.value})} className="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium focus:outline-none focus:border-blue-500">
-                    <option value="Actif">Actif</option>
-                    <option value="Inactif">Inactif (Suspend l'accès)</option>
-                    <option value="En congé">En congé</option>
-                  </select>
+                  <input type="text" value={formData.statut} onChange={() => setFormData({...formData, statut: "Inactif"})} className="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium focus:outline-none focus:border-blue-500" / >
+        
                 </div>
               </div>
 
@@ -564,19 +520,52 @@ function Employees() {
                 <input type="text" value={formData.adresse} onChange={(e) => setFormData({...formData, adresse: e.target.value})} className="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium focus:outline-none focus:border-blue-500" placeholder="Avenue, Ville, Code Postal" />
               </div>
 
+              {/* Sélection du poste dans le modèle Position */}
+              <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 space-y-2">
+                <label className="block text-xs font-bold text-slate-700">
+                  Rattachement à un poste de l'organisation (Position)
+                </label>
+                <select
+                  value={formData.position || ""}
+                  onChange={(e) => {
+                    const posId = e.target.value;
+                    const selected = positionsList.find((p) => p._id === posId);
+                    setFormData({
+                      ...formData,
+                      position: posId || null,
+                      poste: selected ? selected.title : formData.poste,
+                      departement: selected?.department?.name || formData.departement,
+                    });
+                  }}
+                  className="w-full p-2.5 bg-white border border-slate-200 rounded-xl text-xs font-medium focus:outline-none focus:border-blue-500"
+                >
+                  <option value="">-- Aucun poste officiel ou saisie manuelle --</option>
+                  {positionsList.map((pos) => {
+                    const isOccupiedByOther =
+                      pos.employee &&
+                      (!editingId || String(pos.employee?._id || pos.employee) !== String(editingId));
+                    return (
+                      <option key={pos._id} value={pos._id} disabled={Boolean(isOccupiedByOther)}>
+                        {pos.title} ({pos.department?.name || "Sans département"})
+                        {isOccupiedByOther ? " [Déjà occupé]" : pos.status === "OPEN" ? " [Ouvert]" : ""}
+                      </option>
+                    );
+                  })}
+                </select>
+              </div>
+
               {/* Poste & Département */}
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">Poste / Intitulé *</label>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Intitulé du poste *</label>
                   <input type="text" required value={formData.poste} onChange={(e) => setFormData({...formData, poste: e.target.value})} className="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium focus:outline-none focus:border-blue-500" />
                 </div>
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1">Département *</label>
-                  <select value={formData.departement} onChange={(e) => setFormData({...formData, departement: e.target.value})} className="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium focus:outline-none focus:border-blue-500">
-                    <option value="Engineering">Engineering</option>
-                    <option value="Sales">Sales</option>
-                    <option value="Marketing">Marketing</option>
-                    <option value="RH">RH</option>
+                  <select value={formData.departement} onChange={(e) => setFormData({...formData, departement: e.target.value})} required className="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium focus:outline-none focus:border-blue-500">
+                    {departmentsList.map((dept) => (
+                      <option key={dept._id || dept.name} value={dept.name}>{dept.name}</option>
+                    ))}
                   </select>
                 </div>
               </div>
@@ -597,7 +586,7 @@ function Employees() {
                   <input type="date" required value={formData.dateEmbauche} onChange={(e) => setFormData({...formData, dateEmbauche: e.target.value})} className="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium focus:outline-none focus:border-blue-500" />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">Salaire (€)</label>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Salaire (Dinars)</label>
                   <input type="number" min="0" value={formData.salaire} onChange={(e) => setFormData({...formData, salaire: Number(e.target.value)})} className="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium focus:outline-none focus:border-blue-500" />
                 </div>
               </div>

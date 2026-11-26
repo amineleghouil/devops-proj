@@ -62,7 +62,7 @@ export default function Leave() {
   };
 
   const closeAlert = () => {
-    setModalAlert({ open: false, type, text });
+    setModalAlert({ open: false, type: "", text: "" });
   };
 
   const fetchLeaves = async () => {
@@ -211,9 +211,17 @@ export default function Leave() {
     const approuvees = leaves.filter((l) => l.statut === "Approuvé");
     const joursPris = approuvees.reduce((acc, curr) => acc + (curr.nombreJours || 0), 0);
 
+    const joursPrisCP = approuvees
+      .filter((l) => l.typeConge === "Congé annuel")
+      .reduce((acc, curr) => acc + (curr.nombreJours || 0), 0);
+
+    const joursPrisRTT = approuvees
+      .filter((l) => l.typeConge !== "Congé annuel")
+      .reduce((acc, curr) => acc + (curr.nombreJours || 0), 0);
+
     return {
-      soldeCP: 25,
-      soldeRTT: 8,
+      soldeCP: Math.max(0, 30 - joursPrisCP),
+      soldeRTT: Math.max(0, 10 - joursPrisRTT),
       joursPris,
       enAttente,
       total: totalDemandes,
@@ -282,11 +290,10 @@ export default function Leave() {
           <div className="flex items-center gap-2 mb-1.5">
             <span className="inline-flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-600 animate-pulse"></span>
-              Gestion des Congés • Période 2024
+              Gestion des Congés 
             </span>
-            <span className="text-xs text-slate-400">• Synchronisation solde RH active</span>
           </div>
-          <h1 className="text-2xl font-black text-slate-900 tracking-tight">Demandes de Congé & Absences</h1>
+          <h1 className="text-2xl font-black text-slate-900 tracking-tight">Demandes de Congé</h1>
           <p className="text-xs text-slate-500 font-medium">
             Posez vos congés payés et RTT, suivez vos soldes disponibles et consultez l'avancement des approbations.
           </p>
@@ -314,9 +321,9 @@ export default function Leave() {
               <span className="text-xs font-bold text-slate-400">/ 30 jours</span>
             </div>
             <div className="w-full bg-slate-100 h-1.5 rounded-full mt-3 overflow-hidden">
-              <div className="bg-emerald-500 h-full rounded-full" style={{ width: "83%" }}></div>
+              <div className="bg-emerald-500 h-full rounded-full" style={{ width: `${Math.round((stats.soldeCP / 30) * 100)}%` }}></div>
             </div>
-            <span className="text-[10px] text-slate-400 mt-1 block">5 jours posés cette année</span>
+            <span className="text-[10px] text-slate-400 mt-1 block">{Math.min(30, 30 - stats.soldeCP)} jour(s) posés cette année</span>
           </div>
           <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
             <Palmtree className="w-5 h-5" />
@@ -332,9 +339,9 @@ export default function Leave() {
               <span className="text-xs font-bold text-slate-400">/ 10 jours</span>
             </div>
             <div className="w-full bg-slate-100 h-1.5 rounded-full mt-3 overflow-hidden">
-              <div className="bg-indigo-500 h-full rounded-full" style={{ width: "80%" }}></div>
+              <div className="bg-indigo-500 h-full rounded-full" style={{ width: `${Math.round((stats.soldeRTT / 10) * 100)}%` }}></div>
             </div>
-            <span className="text-[10px] text-slate-400 mt-1 block">2 jours RTT posés</span>
+            <span className="text-[10px] text-slate-400 mt-1 block">{Math.min(10, 10 - stats.soldeRTT)} jour(s) RTT posés</span>
           </div>
           <div className="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
             <Briefcase className="w-5 h-5" />
@@ -547,34 +554,17 @@ export default function Leave() {
           </div>
         </div>
 
-        {/* Tableau */}
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
-            <thead className="bg-slate-50/70 border-b border-slate-100 text-[10px] uppercase font-bold text-slate-400 tracking-wider">
-              <tr>
-                <th className="py-3 px-5">Employé</th>
-                <th className="py-3 px-5">Type de Congé</th>
-                <th className="py-3 px-5">Période Demandée</th>
-                <th className="py-3 px-5">Durée</th>
-                <th className="py-3 px-5">Statut RH</th>
-                <th className="py-3 px-5">Motif & Remarque</th>
-                <th className="py-3 px-5 text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
+        {/* Liste des demandes */}
+        <div className="p-4 data-stack">
               {loading ? (
-                <tr>
-                  <td colSpan="7" className="py-12 text-center text-slate-400 font-semibold animate-pulse">
+                    <div className="py-12 text-center text-slate-400 font-semibold animate-pulse">
                     Chargement de vos demandes de congé...
-                  </td>
-                </tr>
+                    </div>
               ) : filteredLeaves.length === 0 ? (
-                <tr>
-                  <td colSpan="7" className="py-12 text-center text-slate-400 font-medium">
+                    <div className="py-12 text-center text-slate-400 font-medium">
                     <Calendar className="w-10 h-10 text-slate-300 mx-auto mb-2" />
                     Aucune demande de congé dans cette vue.
-                  </td>
-                </tr>
+                    </div>
               ) : (
                 filteredLeaves.map((leave) => {
                   const emp = leave.employee || {};
@@ -582,50 +572,38 @@ export default function Leave() {
                   const TypeIcon = typeCfg.icon;
 
                   return (
-                    <tr key={leave._id} className="hover:bg-slate-50/60 transition-colors">
-                      <td className="py-3.5 px-5">
+                    <article key={leave._id} className="rounded-2xl border border-[#D9D2C3] bg-[#F3EFE6]/50 p-4 flex flex-col lg:flex-row lg:items-center gap-4">
+                      <div className="flex-1 min-w-0">
                         <div className="font-bold text-slate-900 leading-tight">
                           {emp.nom ? `${emp.prenom} ${emp.nom}` : "Moi-même"}
                         </div>
                         <div className="text-[10px] text-slate-400 font-medium">
                           {emp.matricule || "Collaborateur"} • {emp.poste || ""}
                         </div>
-                      </td>
+                        <p className="mt-2 text-xs text-slate-700">{leave.motif}</p>
+                        {leave.commentaireAdmin && (
+                          <p className="text-[10px] text-slate-400 italic mt-0.5">
+                            RH : {leave.commentaireAdmin}
+                          </p>
+                        )}
+                      </div>
 
-                      <td className="py-3.5 px-5">
                         <span
                           className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold ${typeCfg.bg} ${typeCfg.color} border ${typeCfg.border}`}
                         >
                           <TypeIcon className="w-3.5 h-3.5" />
                           <span>{leave.typeConge}</span>
                         </span>
-                      </td>
 
-                      <td className="py-3.5 px-5">
-                        <div className="flex items-center gap-1.5 text-slate-700 font-medium">
-                          <Calendar className="w-3.5 h-3.5 text-slate-400" />
-                          <span>{formatDate(leave.dateDebut)}</span>
-                          <span className="text-slate-400">→</span>
-                          <span>{formatDate(leave.dateFin)}</span>
-                        </div>
-                      </td>
-
-                      <td className="py-3.5 px-5 font-black text-slate-900">
+                        <div className="text-xs text-slate-700 font-medium">
+                          {formatDate(leave.dateDebut)} → {formatDate(leave.dateFin)}
+                          <span className="block font-black text-slate-900">
                         {leave.nombreJours ?? 1} jour{leave.nombreJours > 1 ? "s" : ""}
-                      </td>
+                          </span>
+                      </div>
 
-                      <td className="py-3.5 px-5">{renderBadge(leave.statut)}</td>
+                      <div>{renderBadge(leave.statut)}</div>
 
-                      <td className="py-3.5 px-5 max-w-xs">
-                        <p className="truncate text-slate-700 font-medium">{leave.motif}</p>
-                        {leave.commentaireAdmin && (
-                          <p className="text-[10px] text-slate-400 italic mt-0.5">
-                            RH : {leave.commentaireAdmin}
-                          </p>
-                        )}
-                      </td>
-
-                      <td className="py-3.5 px-5 text-right">
                         <div className="flex items-center justify-end gap-1.5">
                           {isAdmin && leave.statut === "En attente" && (
                             <>
@@ -670,14 +648,11 @@ export default function Leave() {
                               </button>
                             </>
                           )}
-                        </div>
-                      </td>
-                    </tr>
+                      </div>
+                    </article>
                   );
                 })
               )}
-            </tbody>
-          </table>
         </div>
       </div>
 

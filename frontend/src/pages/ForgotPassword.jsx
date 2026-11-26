@@ -39,10 +39,10 @@ function ForgotPassword() {
         {/* Brand Header */}
         <div className="text-center mb-8">
           <div className="inline-flex items-center justify-center w-14 h-14 bg-gradient-to-tr from-blue-600 to-cyan-500 rounded-2xl shadow-xl shadow-blue-500/20 text-white font-extrabold text-2xl mb-4">
-            S
+            D
           </div>
           <h1 className="text-3xl font-extrabold tracking-tight text-slate-900">
-            Stratox<span className="text-blue-600">HR</span>
+            Designet<span className="text-blue-600">HR</span>
           </h1>
           <p className="text-sm font-semibold text-slate-500 mt-1">
             Récupération de compte sécurisée
@@ -145,7 +145,7 @@ function ForgotPassword() {
         </div>
 
         <p className="mt-6 text-center text-xs text-slate-400">
-          StratoxHR © {new Date().getFullYear()} — Solution RH Sécurisée
+          DesignetHR © {new Date().getFullYear()} — Solution RH Sécurisée
         </p>
 
       </div>
