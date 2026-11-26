@@ -16,11 +16,19 @@ api.interceptors.request.use((config) => {
 api.interceptors.response.use(
   (response) => response,
   (error) => {
-    if (error.response && error.response.status === 401) {
-      // Nettoyage et redirection si la session est expirée
+    // Ne pas rediriger si la requête concerne la connexion ou si l'on est déjà sur la page de login
+    const url = error.config?.url || "";
+    const isAuthRoute =
+      url.includes("/auth/login") ||
+      url.includes("/auth/register") ||
+      url.includes("/auth/forgot-password") ||
+      url.includes("/auth/reset-password");
+    const isLoginPage = typeof window !== "undefined" && window.location.pathname === "/login";
+
+    if (error.response && error.response.status === 401 && !isAuthRoute && !isLoginPage) {
       localStorage.removeItem("token");
       localStorage.removeItem("user");
-      window.location.href = "/login";
+      window.location.replace("/login");
     }
     return Promise.reject(error);
   }

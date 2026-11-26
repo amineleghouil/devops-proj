@@ -56,13 +56,13 @@ const createTransporter = async () => {
  */
 const getFromAddress = () => {
   const user = (process.env.MAIL || process.env.SMTP_USER || "").trim();
-  const fromName = process.env.EMAIL_FROM_NAME || "StratoxHR";
+  const fromName = process.env.EMAIL_FROM_NAME || "DesignetHR";
 
   if (user) {
     return `"${fromName}" <${user}>`;
   }
 
-  return `"${fromName}" <no-reply@stratoxhr.com>`;
+  return `"${fromName}" <no-reply@designet-tnhr.com>`;
 };
 
 /**
@@ -71,9 +71,9 @@ const getFromAddress = () => {
 const sendRegistrationEmail = async ({ to, name, activationUrl, expiresHours = 48 }) => {
   const from = getFromAddress();
   const user = (process.env.MAIL || process.env.SMTP_USER || "").trim();
-  const subject = "StratoxHR - Activation de votre compte";
+  const subject = "DesignetHR - Activation de votre compte";
 
-  const text = `Bonjour ${name},\n\nBienvenue sur StratoxHR.\nPour activer votre compte, veuillez copier et ouvrir le lien suivant dans votre navigateur :\n${activationUrl}\n\nCe lien est valable pendant ${expiresHours} heures.\n\nCordialement,\nL'equipe StratoxHR`;
+  const text = `Bonjour ${name},\n\nBienvenue sur DesignetHR.\nPour activer votre compte, veuillez copier et ouvrir le lien suivant dans votre navigateur :\n${activationUrl}\n\nCe lien est valable pendant ${expiresHours} heures.\n\nCordialement,\nL'equipe DesignetHR`;
 
   const html = `
     <!DOCTYPE html>
@@ -101,12 +101,12 @@ const sendRegistrationEmail = async ({ to, name, activationUrl, expiresHours = 4
     <body>
       <div class="container">
         <div class="header">
-          <div class="logo">Stratox<span>HR</span></div>
+          <div class="logo">Designet<span>HR</span></div>
           <div class="badge">Confirmation d'inscription</div>
         </div>
         <div class="body">
           <div class="greeting">Bonjour ${name},</div>
-          <p>Bienvenue sur la plateforme <strong>StratoxHR</strong>.</p>
+          <p>Bienvenue sur la plateforme <strong>DesignetHR</strong>.</p>
           <p>Votre compte a ete prepare. Pour finaliser votre inscription et activer votre acces, cliquez sur le bouton ci-dessous :</p>
           
           <div class="button-wrapper">
@@ -123,7 +123,7 @@ const sendRegistrationEmail = async ({ to, name, activationUrl, expiresHours = 4
           </p>
         </div>
         <div class="footer">
-          Cet e-mail est généré automatiquement par la plateforme StratoxHR.<br/>
+          Cet e-mail est généré automatiquement par la plateforme DesignetHR.<br/>
           Si vous n'êtes pas à l'origine de cette demande, vous pouvez ignorer ce message.
         </div>
       </div>
@@ -192,9 +192,9 @@ const sendRegistrationEmail = async ({ to, name, activationUrl, expiresHours = 4
 const sendAccountInvitationEmail = async ({ to, name, activationUrl, expiresHours = 48 }) => {
   const from = getFromAddress();
   const user = (process.env.MAIL || process.env.SMTP_USER || "").trim();
-  const subject = "StratoxHR - Invitation a rejoindre l'espace collaborateur";
+  const subject = "DesignetHR - Invitation a rejoindre l'espace collaborateur";
 
-  const text = `Bonjour ${name},\n\nUn compte collaborateur a ete cree pour vous sur la plateforme StratoxHR.\nPour activer votre compte et choisir votre mot de passe, ouvrez le lien suivant dans votre navigateur :\n${activationUrl}\n\nCe lien est securise et valable ${expiresHours} heures.\n\nCordialement,\nL'equipe RH`;
+  const text = `Bonjour ${name},\n\nUn compte collaborateur a ete cree pour vous sur la plateforme DesignetHR.\nPour activer votre compte et choisir votre mot de passe, ouvrez le lien suivant dans votre navigateur :\n${activationUrl}\n\nCe lien est securise et valable ${expiresHours} heures.\n\nCordialement,\nL'equipe RH`;
 
   const html = `
     <!DOCTYPE html>
@@ -222,12 +222,12 @@ const sendAccountInvitationEmail = async ({ to, name, activationUrl, expiresHour
     <body>
       <div class="container">
         <div class="header">
-          <div class="logo">Stratox<span>HR</span></div>
+          <div class="logo">Designet<span>HR</span></div>
           <div class="badge">Invitation Collaborateur</div>
         </div>
         <div class="body">
           <div class="greeting">Bonjour ${name},</div>
-          <p>Un profil collaborateur a été créé pour vous sur la plateforme <strong>StratoxHR</strong> par votre administrateur.</p>
+          <p>Un profil collaborateur a été créé pour vous sur la plateforme <strong>DesignetHR</strong> par votre administrateur.</p>
           <p>Pour des raisons de sécurité, vous devez définir vous-même votre mot de passe personnalisé pour activer votre accès.</p>
           
           <div class="button-wrapper">
@@ -244,7 +244,7 @@ const sendAccountInvitationEmail = async ({ to, name, activationUrl, expiresHour
           </p>
         </div>
         <div class="footer">
-          Cet e-mail est confidentiel et généré automatiquement par StratoxHR.<br/>
+          Cet e-mail est confidentiel et généré automatiquement par DesignetHR.<br/>
           Ne répondez pas à ce message.
         </div>
       </div>
@@ -315,9 +315,9 @@ const sendAccountInvitationEmail = async ({ to, name, activationUrl, expiresHour
 const sendPasswordResetEmail = async ({ to, name, resetUrl, expiresMinutes = 60 }) => {
   const from = getFromAddress();
   const user = (process.env.MAIL || process.env.SMTP_USER || "").trim();
-  const subject = "StratoxHR - Reinitialisation de votre mot de passe";
+  const subject = "DesignetHR - Reinitialisation de votre mot de passe";
 
-  const text = `Bonjour ${name || ""},\n\nUne demande de reinitialisation de votre mot de passe a ete effectuee.\nPour reinitialiser votre mot de passe, ouvrez le lien suivant dans votre navigateur :\n${resetUrl}\n\nCe lien est valable ${expiresMinutes} minutes.\nSi vous n'etes pas a l'origine de cette demande, vous pouvez ignorer cet e-mail.\n\nCordialement,\nL'equipe StratoxHR`;
+  const text = `Bonjour ${name || ""},\n\nUne demande de reinitialisation de votre mot de passe a ete effectuee.\nPour reinitialiser votre mot de passe, ouvrez le lien suivant dans votre navigateur :\n${resetUrl}\n\nCe lien est valable ${expiresMinutes} minutes.\nSi vous n'etes pas a l'origine de cette demande, vous pouvez ignorer cet e-mail.\n\nCordialement,\nL'equipe DesignetHR`;
 
   const html = `
     <!DOCTYPE html>
@@ -344,11 +344,11 @@ const sendPasswordResetEmail = async ({ to, name, resetUrl, expiresMinutes = 60 
     <body>
       <div class="container">
         <div class="header">
-          <div class="logo">Stratox<span>HR</span></div>
+          <div class="logo">Designet<span>HR</span></div>
         </div>
         <div class="body">
           <div class="greeting">Bonjour ${name || ""},</div>
-          <p>Une demande de réinitialisation de votre mot de passe a été initiée pour votre compte StratoxHR.</p>
+          <p>Une demande de réinitialisation de votre mot de passe a été initiée pour votre compte DesignetHR.</p>
           <p>Cliquez sur le bouton ci-dessous pour choisir un nouveau mot de passe sécurisé :</p>
           
           <div class="button-wrapper">
@@ -365,7 +365,7 @@ const sendPasswordResetEmail = async ({ to, name, resetUrl, expiresMinutes = 60 
           </p>
         </div>
         <div class="footer">
-          Cet e-mail est confidentiel et généré automatiquement par StratoxHR.
+          Cet e-mail est confidentiel et généré automatiquement par DesignetHR.
         </div>
       </div>
     </body>

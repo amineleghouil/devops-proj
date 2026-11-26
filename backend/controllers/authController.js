@@ -426,7 +426,8 @@ const register = async (req, res) => {
   }
 };
 
-module.exports = { 
+module.exports = {
+  generateToken, 
   login, 
   register,
   getProfile,

@@ -1,4 +1,10 @@
 const Pointage = require("../models/Pointage");
+const Employee = require("../models/Employee");
+const {
+  getApplicableSchedule,
+  evaluateClockInStatus,
+  syncClockInWithAbsence,
+} = require("../utils/attendanceService");
 
 // Configuration (Normalement dans .env)
 const ALLOWED_IPS = ["::1", "127.0.0.1", "::ffff:127.0.0.1"];
@@ -91,6 +97,31 @@ exports.clockIn = async (req, res) => {
          status: isAnomalie ? "Anomalie" : "En ligne",
          anomalieDetails: anomalieDetails.join(", ")
        });
+    }
+
+    // Application des règles de retards et synchronisation Absences
+    try {
+      const schedule = await getApplicableSchedule(req.user._id);
+      const { lateMinutes, isLate } = evaluateClockInStatus(new Date(), schedule);
+      let employeeId = req.user.employee?._id || req.user.employee;
+      if (!employeeId) {
+        const emp = await Employee.findOne({ user: req.user._id });
+        if (emp) employeeId = emp._id;
+      }
+      if (employeeId) {
+        await syncClockInWithAbsence({
+          user: req.user,
+          employeeId,
+          today: startOfDay,
+          clockInDate: new Date(),
+          isLate,
+          lateMinutes,
+          schedule,
+          createdBy: req.user._id,
+        });
+      }
+    } catch (syncErr) {
+      console.error("Erreur sync absence dans pointageController:", syncErr.message);
     }
 
     res.status(201).json(pointageToSave);
@@ -253,3 +284,5 @@ exports.getAllPointages = async (req, res) => {
     res.status(500).json({ message: 'Erreur serveur.' });
   }
 };
+
+exports.getDistanceFromLatLonInKm = getDistanceFromLatLonInKm;

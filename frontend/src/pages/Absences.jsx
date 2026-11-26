@@ -71,7 +71,8 @@ export default function Absences() {
   const [sortBy, setSortBy] = useState("recent"); // recent, urgent, longestDelay
 
   // Décision RH & Arbitrage sur l'absence sélectionnée
-  const [regulationMode, setRegulationMode] = useState("tolerance"); // tolerance, recuperation, retenue
+  const [regulationMode, setRegulationMode] = useState(null); // null (aucun choix par défaut), tolerance, recuperation, retenue
+  const [recuperationDate, setRecuperationDate] = useState(""); // date de récupération (si mode "recuperation")
   const [rhNote, setRhNote] = useState("");
   const [notifyManager, setNotifyManager] = useState(true);
   const [actionLoading, setActionLoading] = useState(false);
@@ -164,21 +165,26 @@ export default function Absences() {
     return absences.find((a) => a._id === selectedId) || null;
   }, [absences, selectedId]);
 
-  // Synchroniser la note RH lors du changement d'absence sélectionnée
+  // Réinitialiser le choix et la note lors du changement d'absence sélectionnée
   useEffect(() => {
     if (selectedAbsence) {
-      setRhNote(selectedAbsence.commentaire || "");
-      if (selectedAbsence.type === "Retard") {
-        setRegulationMode("tolerance");
-      } else {
-        setRegulationMode("recuperation");
-      }
+      setRhNote("");
+      setRegulationMode(null); // on repart sans choix à chaque changement de dossier
+      setRecuperationDate("");
     }
   }, [selectedAbsence?._id]);
 
   // Filtrage selon l'onglet actif et la recherche
   const filteredAbsences = useMemo(() => {
-    let list = [...absences];
+    const todayEnd = new Date();
+    todayEnd.setHours(23, 59, 59, 999);
+
+    // Règle métier : Ne jamais afficher d'absences avec une date future
+    let list = absences.filter((a) => {
+      if (!a.date) return true;
+      const d = new Date(a.date);
+      return isNaN(d.getTime()) || d <= todayEnd;
+    });
 
     // Onglet
     if (activeTab === "retards") {
@@ -234,12 +240,20 @@ export default function Absences() {
 
   // Statistiques pour le haut de page
   const stats = useMemo(() => {
-    const total = absences.length;
-    const traites = absences.filter((a) => a.justifiee).length;
-    const retardsCount = absences.filter((a) => a.type === "Retard").length;
-    const maladiesCount = absences.filter((a) => a.type === "Absence").length;
-    const teleworkCount = absences.filter((a) => a.type === "Télétravail" || a.type === "Départ anticipé").length;
-    const urgents = absences.filter((a) => !a.justifiee && (a.type === "Absence" || a.retardMinutes >= 30)).length;
+    const todayEnd = new Date();
+    todayEnd.setHours(23, 59, 59, 999);
+    const validAbsences = absences.filter((a) => {
+      if (!a.date) return true;
+      const d = new Date(a.date);
+      return isNaN(d.getTime()) || d <= todayEnd;
+    });
+
+    const total = validAbsences.length;
+    const traites = validAbsences.filter((a) => a.justifiee).length;
+    const retardsCount = validAbsences.filter((a) => a.type === "Retard").length;
+    const maladiesCount = validAbsences.filter((a) => a.type === "Absence").length;
+    const teleworkCount = validAbsences.filter((a) => a.type === "Télétravail" || a.type === "Départ anticipé").length;
+    const urgents = validAbsences.filter((a) => !a.justifiee && (a.type === "Absence" || a.retardMinutes >= 30)).length;
     const percent = total > 0 ? Math.round((traites / total) * 100) : 0;
 
     return { total, traites, retardsCount, maladiesCount, teleworkCount, urgents, percent };
@@ -261,17 +275,65 @@ export default function Absences() {
     return { retardsCount: count, delayMinutes: formattedTime };
   }, [absences, selectedAbsence]);
 
+  // Options de régularisation proposées à l'admin
+  const regulationOptions = selectedAbsence
+    ? [
+        {
+          key: "tolerance",
+          title: "Tolérance exceptionnelle",
+          desc: "Motif transport/santé vérifié sans impact solde",
+        },
+        {
+          key: "recuperation",
+          title: "Récupération d'heures",
+          desc: `Report de ${
+            selectedAbsence.retardMinutes ? `${selectedAbsence.retardMinutes} min` : "l'absence"
+          } en fin de journée`,
+        },
+        {
+          key: "retenue",
+          title: "Retenue sur salaire",
+          desc: "Imputation sur le traitement de paie du mois",
+        },
+      ]
+    : [];
+
+  // Date minimale de récupération : à partir de demain (donc toujours postérieure à l'absence)
+  const minRecuperationDate = useMemo(() => {
+    const t = new Date();
+    t.setDate(t.getDate() + 1);
+    return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}-${String(t.getDate()).padStart(2, "0")}`;
+  }, []);
+
+  const isRecuperationDateValid =
+    !!recuperationDate && recuperationDate >= minRecuperationDate;
+
+  // Décision RH d'une absence régularisée (champ structuré ou, à défaut, préfixe du commentaire)
+  const getRhDecision = (abs) => {
+    if (!abs?.justifiee) return null;
+    const match = (abs.commentaire || "").match(/^\[Décision RH:\s*([^\]]+)\]\s*(.*)$/);
+    const mode = abs.decisionRH?.mode || match?.[1] || null;
+    const note = abs.decisionRH?.note ?? match?.[2] ?? "";
+    return { mode, note };
+  };
+
   // Action Arbitrage RH : Valider & Régulariser
   const handleValidateRegularize = async () => {
-    if (!selectedAbsence) return;
+    if (!selectedAbsence || !regulationMode) return;
+    if (regulationMode === "recuperation" && !isRecuperationDateValid) return;
     setActionLoading(true);
     try {
-      const modeLabel =
+      const baseLabel =
         regulationMode === "tolerance"
           ? "Tolérance exceptionnelle"
           : regulationMode === "recuperation"
           ? "Récupération d'heures"
           : "Retenue sur salaire";
+
+      const modeLabel =
+        regulationMode === "recuperation"
+          ? `${baseLabel} le ${formatDate(recuperationDate)}`
+          : baseLabel;
 
       const updatedCommentaire = rhNote
         ? `[Décision RH: ${modeLabel}] ${rhNote}`
@@ -280,9 +342,21 @@ export default function Absences() {
       const { data } = await api.put(`/absences/${selectedAbsence._id}`, {
         justifiee: true,
         commentaire: updatedCommentaire,
+        notifyEmployee: true,
+        notifyManager,
+        decisionDetails: {
+          mode: modeLabel,
+          note: rhNote || "",
+          recuperationDate: regulationMode === "recuperation" ? recuperationDate : null,
+          absenceType: selectedAbsence.type,
+          absenceDate: selectedAbsence.date,
+          retardMinutes: selectedAbsence.retardMinutes || 0,
+        },
       });
 
-      showAlert("success", data.message || "Dossier validé et régularisé avec succès.");
+      setRegulationMode(null);
+      setRecuperationDate("");
+      showAlert("success", data.message || "Dossier validé et régularisé. La décision a été transmise à l'employé concerné.");
       fetchAbsences();
     } catch (err) {
       showAlert("danger", err.response?.data?.message || "Erreur lors de la régularisation.");
@@ -353,6 +427,11 @@ export default function Absences() {
   const handleFormSubmit = async (e) => {
     e.preventDefault();
     setFormError("");
+    const todayStr = new Date().toISOString().split("T")[0];
+    if (formData.date > todayStr) {
+      setFormError("La date de l'incident ne peut pas être postérieure à aujourd'hui.");
+      return;
+    }
     try {
       if (editingId) {
         const { data } = await api.put(`/absences/${editingId}`, formData);
@@ -418,7 +497,7 @@ export default function Absences() {
                 <Trash2 className="w-5 h-5" />
               </div>
               <div>
-                <h3 className="text-base font-bold text-slate-900">Supprimer la demande</h3>
+                <h3 className="text-base font-bold text-slate-900">Supprimer l'absence</h3>
                 <p className="text-xs text-slate-500">Cette action est définitive et opposable.</p>
               </div>
             </div>
@@ -453,7 +532,7 @@ export default function Absences() {
             <span className="text-xs text-slate-400">• Synchronisé en temps réel</span>
           </div>
           <h1 className="text-2xl font-black text-slate-900 tracking-tight">
-            {isAdmin ? "Demandes & Déclarations d'absence / retard" : "Mes Retards & Absences"}
+            {isAdmin ? "Suivi & Régularisation des Absences" : "Mes Retards & Absences"}
           </h1>
           <p className="text-xs text-slate-500 font-medium">
             {isAdmin 
@@ -521,7 +600,7 @@ export default function Absences() {
           }`}
         >
           <FileText className="w-3.5 h-3.5" />
-          <span>Toutes les demandes</span>
+          <span>Toutes les absences</span>
           <span
             className={`text-[10px] px-1.5 py-0.5 rounded-full font-black ${
               activeTab === "all" ? "bg-white/20 text-white" : "bg-slate-100 text-slate-700"
@@ -611,7 +690,7 @@ export default function Absences() {
       {/* 3. CONTENEUR PRINCIPAL SPLIT (COLONNE GAUCHE: LISTE / COLONNE DROITE: ARBITRAGE & FICHE) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         
-        {/* ================= COLONNE DE GAUCHE : LISTE DES DEMANDES (5 COLS) ================= */}
+        {/* ================= COLONNE DE GAUCHE : LISTE DES ABSENCES (5 COLS) ================= */}
         <div className="lg:col-span-5 space-y-4">
           
           {/* Barre de Recherche et Filtres Rapides */}
@@ -683,7 +762,7 @@ export default function Absences() {
             ) : filteredAbsences.length === 0 ? (
               <div className="p-12 text-center bg-white rounded-2xl border border-slate-200/60 shadow-sm">
                 <CheckCircle2 className="w-10 h-10 text-slate-300 mx-auto mb-2" />
-                <p className="text-xs font-bold text-slate-600">Aucune demande trouvée</p>
+                <p className="text-xs font-bold text-slate-600">Aucune absence trouvée</p>
                 <p className="text-[11px] text-slate-400 mt-1">Tous les dossiers de cette section sont traités.</p>
               </div>
             ) : (
@@ -803,7 +882,7 @@ export default function Absences() {
           {/* Pied de liste : compteur */}
           <div className="flex items-center justify-between text-[11px] text-slate-400 px-2">
             <span>
-              Affichage de {filteredAbsences.length} sur {absences.length} demandes
+              Affichage de {filteredAbsences.length} sur {absences.length} absences
             </span>
             <div className="flex items-center gap-1">
               <button
@@ -1005,152 +1084,133 @@ export default function Absences() {
                     </span>
                   </div>
 
-                  {/* Mode de régularisation retenu (3 Options Radio Interactives) */}
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-2.5">
-                      Mode de régularisation retenu :
-                    </label>
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                      {/* Option 1 : Tolérance */}
-                      <div
-                        onClick={() => setRegulationMode("tolerance")}
-                        className={`p-3.5 rounded-2xl border-2 cursor-pointer transition-all ${
-                          regulationMode === "tolerance"
-                            ? "border-blue-600 bg-blue-50/50 shadow-sm"
-                            : "border-slate-200 bg-white hover:border-slate-300"
-                        }`}
-                      >
-                        <div className="flex items-center justify-between mb-1.5">
-                          <span className="text-xs font-black text-slate-900">
-                            Tolérance exceptionnelle
-                          </span>
-                          <input
-                            type="radio"
-                            name="regMode"
-                            checked={regulationMode === "tolerance"}
-                            onChange={() => setRegulationMode("tolerance")}
-                            className="accent-blue-600"
-                          />
+                  {/* Choix du mode + note : uniquement si pas encore régularisé */}
+                  {!selectedAbsence.justifiee && (
+                    <>
+                      <div>
+                        <label className="block text-xs font-bold text-slate-700 mb-2.5">
+                          Mode de régularisation retenu :
+                        </label>
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                          {regulationOptions.map((opt) => (
+                            <div
+                              key={opt.key}
+                              onClick={() => setRegulationMode(opt.key)}
+                              className={`p-3.5 rounded-2xl border-2 cursor-pointer transition-all ${
+                                regulationMode === opt.key
+                                  ? "border-blue-600 bg-blue-50/50 shadow-sm"
+                                  : "border-slate-200 bg-white hover:border-slate-300"
+                              }`}
+                            >
+                              <div className="flex items-center justify-between mb-1.5">
+                                <span className="text-xs font-black text-slate-900">{opt.title}</span>
+                                <input
+                                  type="radio"
+                                  name="regMode"
+                                  checked={regulationMode === opt.key}
+                                  onChange={() => setRegulationMode(opt.key)}
+                                  className="accent-blue-600"
+                                />
+                              </div>
+                              <p className="text-[11px] text-slate-500 leading-tight">{opt.desc}</p>
+                            </div>
+                          ))}
                         </div>
-                        <p className="text-[11px] text-slate-500 leading-tight">
-                          Motif transport/santé vérifié sans impact solde
-                        </p>
                       </div>
 
-                      {/* Option 2 : Récupération */}
-                      <div
-                        onClick={() => setRegulationMode("recuperation")}
-                        className={`p-3.5 rounded-2xl border-2 cursor-pointer transition-all ${
-                          regulationMode === "recuperation"
-                            ? "border-blue-600 bg-blue-50/50 shadow-sm"
-                            : "border-slate-200 bg-white hover:border-slate-300"
-                        }`}
-                      >
-                        <div className="flex items-center justify-between mb-1.5">
-                          <span className="text-xs font-black text-slate-900">
-                            Récupération d'heures
-                          </span>
+                      {/* Date de récupération : obligatoire, à partir de demain */}
+                      {regulationMode === "recuperation" && (
+                        <div className="p-3.5 bg-blue-50/50 border border-blue-100 rounded-2xl space-y-1.5">
+                          <label className="block text-xs font-bold text-slate-700">
+                            Date de récupération <span className="text-rose-500">*</span>
+                          </label>
                           <input
-                            type="radio"
-                            name="regMode"
-                            checked={regulationMode === "recuperation"}
-                            onChange={() => setRegulationMode("recuperation")}
-                            className="accent-blue-600"
+                            type="date"
+                            value={recuperationDate}
+                            min={minRecuperationDate}
+                            onChange={(e) => setRecuperationDate(e.target.value)}
+                            className="w-full sm:w-60 text-xs bg-white border border-slate-200 rounded-xl px-3.5 py-2.5 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 font-medium text-slate-800"
                           />
+                          <p className={`text-[11px] font-medium ${
+                            recuperationDate && !isRecuperationDateValid ? "text-rose-600" : "text-slate-500"
+                          }`}>
+                            {recuperationDate && !isRecuperationDateValid
+                              ? "La date de récupération doit être à partir de demain."
+                              : "Choisissez une date à partir de demain."}
+                          </p>
                         </div>
-                        <p className="text-[11px] text-slate-500 leading-tight">
-                          Report de{" "}
-                          {selectedAbsence.retardMinutes ? `${selectedAbsence.retardMinutes} min` : "l'absence"}{" "}
-                          en fin de journée
-                        </p>
+                      )}
+
+                      {/* Note interne & Notification */}
+                      <div className="space-y-2">
+                        <div className="flex items-center justify-between">
+                          <label className="text-xs font-bold text-slate-700">
+                            Notification au collaborateur & note interne RH :
+                          </label>
+                          <label className="flex items-center gap-1.5 text-[11px] text-slate-600 font-semibold cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={notifyManager}
+                              onChange={(e) => setNotifyManager(e.target.checked)}
+                              className="rounded accent-blue-600"
+                            />
+                            <span>Copier le manager direct</span>
+                          </label>
+                        </div>
+                        <textarea
+                          rows="2"
+                          value={rhNote}
+                          onChange={(e) => setRhNote(e.target.value)}
+                          placeholder="Ex: Justificatif vérifié. Retard toléré ce jour exceptionnellement compte tenu des perturbations majeures..."
+                          className="w-full text-xs p-3 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 font-medium text-slate-800 transition-all placeholder:text-slate-400"
+                        ></textarea>
                       </div>
 
-                      {/* Option 3 : Retenue */}
-                      <div
-                        onClick={() => setRegulationMode("retenue")}
-                        className={`p-3.5 rounded-2xl border-2 cursor-pointer transition-all ${
-                          regulationMode === "retenue"
-                            ? "border-blue-600 bg-blue-50/50 shadow-sm"
-                            : "border-slate-200 bg-white hover:border-slate-300"
-                        }`}
-                      >
-                        <div className="flex items-center justify-between mb-1.5">
-                          <span className="text-xs font-black text-slate-900">
-                            Retenue sur salaire
-                          </span>
-                          <input
-                            type="radio"
-                            name="regMode"
-                            checked={regulationMode === "retenue"}
-                            onChange={() => setRegulationMode("retenue")}
-                            className="accent-blue-600"
-                          />
+                      {/* Le bouton n'apparaît qu'après le choix d'un mode */}
+                      {regulationMode && (regulationMode !== "recuperation" || isRecuperationDateValid) && (
+                        <div className="flex justify-end pt-2">
+                          <button
+                            disabled={actionLoading}
+                            onClick={handleValidateRegularize}
+                            className="w-full sm:w-auto px-6 py-2.5 bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white font-bold text-xs rounded-xl shadow-md shadow-blue-500/20 transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                          >
+                            {actionLoading ? (
+                              <RefreshCw className="w-4 h-4 animate-spin" />
+                            ) : (
+                              <Check className="w-4 h-4" />
+                            )}
+                            <span>Valider et régulariser</span>
+                          </button>
                         </div>
-                        <p className="text-[11px] text-slate-500 leading-tight">
-                          Imputation sur le traitement de paie du mois
-                        </p>
+                      )}
+                    </>
+                  )}
+
+                  {/* Une fois régularisé : statut + bouton Supprimer (le bouton Valider est masqué) */}
+                  {selectedAbsence.justifiee && (
+                    <>
+                      <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-2xl flex items-center justify-between text-xs font-bold text-emerald-800">
+                        <div className="flex items-center gap-2">
+                          <Check className="w-4 h-4 text-emerald-600" />
+                          <span>
+                            Absence régularisée
+                            {getRhDecision(selectedAbsence)?.mode ? ` : ${getRhDecision(selectedAbsence).mode}` : ""}
+                          </span>
+                        </div>
                       </div>
-                    </div>
-                  </div>
 
-                  {/* Note interne & Notification */}
-                  <div className="space-y-2">
-                    <div className="flex items-center justify-between">
-                      <label className="text-xs font-bold text-slate-700">
-                        Notification au collaborateur & note interne RH :
-                      </label>
-                      <label className="flex items-center gap-1.5 text-[11px] text-slate-600 font-semibold cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={notifyManager}
-                          onChange={(e) => setNotifyManager(e.target.checked)}
-                          className="rounded accent-blue-600"
-                        />
-                        <span>Copier le manager direct</span>
-                      </label>
-                    </div>
-                    <textarea
-                      rows="2"
-                      value={rhNote}
-                      onChange={(e) => setRhNote(e.target.value)}
-                      placeholder="Ex: Justificatif vérifié. Retard toléré ce jour exceptionnellement compte tenu des perturbations majeures..."
-                      className="w-full text-xs p-3 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 font-medium text-slate-800 transition-all placeholder:text-slate-400"
-                    ></textarea>
-                  </div>
-
-                  {/* Boutons d'Action (Supprimer, Rejeter, Valider et Régulariser) */}
-                  <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-2">
-                    <button
-                      onClick={() => setDeleteTarget(selectedAbsence._id)}
-                      className="w-full sm:w-auto px-4 py-2.5 text-rose-600 hover:bg-rose-50 border border-rose-200 rounded-xl font-bold text-xs flex items-center justify-center gap-2 transition-all cursor-pointer"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                      <span>Supprimer</span>
-                    </button>
-
-                    <div className="flex items-center gap-3 w-full sm:w-auto justify-end">
-                      <button
-                        disabled={actionLoading}
-                        onClick={handleReject}
-                        className="w-full sm:w-auto px-4 py-2.5 bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold text-xs rounded-xl border border-rose-200 transition-all cursor-pointer"
-                      >
-                        Rejeter / Non justifiée
-                      </button>
-
-                      <button
-                        disabled={actionLoading}
-                        onClick={handleValidateRegularize}
-                        className="w-full sm:w-auto px-6 py-2.5 bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white font-bold text-xs rounded-xl shadow-md shadow-blue-500/20 transition-all flex items-center justify-center gap-2 cursor-pointer"
-                      >
-                        {actionLoading ? (
-                          <RefreshCw className="w-4 h-4 animate-spin" />
-                        ) : (
-                          <Check className="w-4 h-4" />
-                        )}
-                        <span>Valider et régulariser</span>
-                      </button>
-                    </div>
-                  </div>
+                      <div className="flex justify-end pt-2">
+                        <button
+                          onClick={() => setDeleteTarget(selectedAbsence._id)}
+                          className="w-full sm:w-auto px-4 py-2.5 text-rose-600 hover:bg-rose-50 border border-rose-200 rounded-xl font-bold text-xs flex items-center justify-center gap-2 transition-all cursor-pointer"
+                          title="Supprimer cette absence"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                          <span>Supprimer l'absence</span>
+                        </button>
+                      </div>
+                    </>
+                  )}
                 </div>
               ) : (
                 /* CARTE 2 : STATUT & SUIVI RH POUR L'EMPLOYÉ */
@@ -1159,7 +1219,7 @@ export default function Absences() {
                     <div className="flex items-center gap-2">
                       <span className="w-2.5 h-2.5 rounded-full bg-blue-600"></span>
                       <h3 className="text-base font-black text-slate-900">
-                        Statut de votre demande & Traitement RH
+                        Statut de votre absence & Traitement RH
                       </h3>
                     </div>
                     <span className="text-[11px] font-medium text-slate-400">
@@ -1212,7 +1272,7 @@ export default function Absences() {
               <User className="w-12 h-12 text-slate-300 mx-auto mb-3" />
               <h3 className="text-base font-bold text-slate-700">Aucun dossier sélectionné</h3>
               <p className="text-xs text-slate-400 mt-1">
-                Sélectionnez une demande dans la liste à gauche pour afficher les détails et appliquer une décision RH.
+                Sélectionnez une absence dans la liste à gauche pour afficher les détails et appliquer une décision RH.
               </p>
             </div>
           )}
@@ -1282,6 +1342,7 @@ export default function Absences() {
                   <input
                     type="date"
                     name="date"
+                    max={new Date().toISOString().split("T")[0]}
                     value={formData.date}
                     onChange={handleFormChange}
                     required

@@ -4,7 +4,7 @@ import { useOutletContext } from 'react-router-dom';
 import { 
   FileText, Search, Plus, Filter, MoreVertical, ShieldAlert,
   AlertCircle, Briefcase, FileSignature, DollarSign,
-  ChevronLeft, ChevronRight, CheckCircle2, Clock, 
+  CheckCircle2, Clock, 
   X, PenSquare, Trash2
 } from 'lucide-react';
 
@@ -140,7 +140,7 @@ const Contracts = () => {
   }, [contracts, searchTerm, departmentFilter, statusFilter, activeTab]);
 
   const formatCurrency = (amount) => {
-    return new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR' }).format(amount || 0);
+    return new Intl.NumberFormat('TN', { style: 'currency', currency: 'DNT' }).format(amount || 0);
   };
 
   const getStatusBadge = (status) => {
@@ -313,95 +313,55 @@ const Contracts = () => {
           </div>
         </div>
 
-        {/* Table */}
-        <div className="overflow-x-auto">
-          <table className="w-full text-left">
-            <thead className="bg-slate-50/50">
-              <tr>
-                <th className="px-6 py-4 text-[11px] font-bold text-slate-400 uppercase tracking-wider">Collaborateur</th>
-                <th className="px-6 py-4 text-[11px] font-bold text-slate-400 uppercase tracking-wider">Poste & Pôle</th>
-                <th className="px-6 py-4 text-[11px] font-bold text-slate-400 uppercase tracking-wider">Type de contrat</th>
-                <th className="px-6 py-4 text-[11px] font-bold text-slate-400 uppercase tracking-wider">Période & Échéance</th>
-                <th className="px-6 py-4 text-[11px] font-bold text-slate-400 uppercase tracking-wider">Rémunération</th>
-                <th className="px-6 py-4 text-[11px] font-bold text-slate-400 uppercase tracking-wider">Statut</th>
-                <th className="px-6 py-4 text-[11px] font-bold text-slate-400 uppercase tracking-wider text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {loading ? (
-                <tr>
-                  <td colSpan="7" className="px-6 py-8 text-center text-slate-500">Chargement des contrats...</td>
-                </tr>
-              ) : filteredContracts.length === 0 ? (
-                <tr>
-                  <td colSpan="7" className="px-6 py-8 text-center text-slate-500">Aucun contrat trouvé.</td>
-                </tr>
-              ) : (
-                filteredContracts.map(contract => (
-                  <tr key={contract._id} className="hover:bg-slate-50/50 transition-colors">
-                    <td className="px-6 py-4">
-                      <div className="flex items-center gap-3">
-                        <div className="w-8 h-8 rounded-full bg-blue-100 text-blue-700 flex items-center justify-center font-bold text-xs">
-                          {contract.collaborateurNom ? contract.collaborateurNom.substring(0, 2).toUpperCase() : 'XX'}
-                        </div>
-                        <div>
-                          <p className="text-sm font-semibold text-slate-900">{contract.collaborateurNom}</p>
-                          <p className="text-xs text-slate-500">{contract.matricule || 'N/A'}</p>
-                        </div>
-                      </div>
-                    </td>
-                    <td className="px-6 py-4">
-                      <p className="text-sm font-medium text-slate-900">{contract.poste}</p>
-                      <p className="text-xs text-slate-500">{contract.departement}</p>
-                    </td>
-                    <td className="px-6 py-4">
-                      <span className={`inline-flex items-center px-2 py-1 rounded-full text-[11px] font-bold border ${getTypeBadge(contract.typeContrat)}`}>
-                        {contract.typeContrat}
-                      </span>
-                    </td>
-                    <td className="px-6 py-4">
-                      <div className="flex flex-col text-sm">
-                        <span className="text-slate-900">Du {contract.dateDebut ? new Date(contract.dateDebut).toLocaleDateString('fr-FR') : '-'}</span>
-                        <span className="text-slate-500 text-xs">Au {contract.dateFin ? new Date(contract.dateFin).toLocaleDateString('fr-FR') : 'Indéterminé'}</span>
-                      </div>
-                    </td>
-                    <td className="px-6 py-4">
-                      <p className="text-sm font-medium text-slate-900">{formatCurrency(contract.remunerationAnnuelle)} / an</p>
-                    </td>
-                    <td className="px-6 py-4">
-                      <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold border ${getStatusBadge(contract.statut)}`}>
-                        {contract.statut === 'Actif & Signé' ? <CheckCircle2 className="w-3 h-3" /> : <AlertCircle className="w-3 h-3" />}
-                        {contract.statut}
-                      </span>
-                    </td>
-                    <td className="px-6 py-4">
-                      <div className="flex items-center justify-end gap-2">
-                        {profile?.role === 'admin' && (
-                          <>
-                            <button 
-                              onClick={() => handleOpenModal(contract)}
-                              className="p-1.5 text-slate-400 hover:text-blue-600 transition-colors"
-                            >
-                              <PenSquare className="w-4 h-4" />
-                            </button>
-                            <button 
-                              onClick={() => handleDelete(contract._id)}
-                              className="p-1.5 text-slate-400 hover:text-rose-600 transition-colors"
-                            >
-                              <Trash2 className="w-4 h-4" />
-                            </button>
-                          </>
-                        )}
-                        <button className="p-1.5 text-slate-400 hover:text-slate-600 transition-colors">
-                          <MoreVertical className="w-4 h-4" />
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
+        <div className="p-4 data-stack">
+          {loading ? (
+            <div className="data-card text-center text-stone-500">Chargement des contrats...</div>
+          ) : filteredContracts.length === 0 ? (
+            <div className="data-card text-center text-stone-500">Aucun contrat trouvé.</div>
+          ) : (
+            filteredContracts.map((contract) => (
+              <article key={contract._id} className="data-row grid grid-cols-1 lg:grid-cols-[1.2fr_0.9fr_0.8fr_0.9fr_auto] gap-4 items-center">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-10 h-10 rounded-2xl bg-orange-100 text-orange-800 flex items-center justify-center font-bold text-xs">
+                    {contract.collaborateurNom ? contract.collaborateurNom.substring(0, 2).toUpperCase() : "XX"}
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold text-stone-900">{contract.collaborateurNom}</p>
+                    <p className="text-xs text-stone-500">{contract.matricule || "N/A"} · {contract.poste} · {contract.departement}</p>
+                  </div>
+                </div>
+                <div>
+                  <span className={`inline-flex items-center px-2 py-1 rounded-full text-[11px] font-bold border ${getTypeBadge(contract.typeContrat)}`}>
+                    {contract.typeContrat}
+                  </span>
+                  <p className="text-xs text-stone-500 mt-1">{formatCurrency(contract.remunerationAnnuelle)} / an</p>
+                </div>
+                <div className="text-sm">
+                  <span className="text-stone-900">Du {contract.dateDebut ? new Date(contract.dateDebut).toLocaleDateString("fr-FR") : "-"}</span>
+                  <span className="block text-stone-500 text-xs">Au {contract.dateFin ? new Date(contract.dateFin).toLocaleDateString("fr-FR") : "Indéterminé"}</span>
+                </div>
+                <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold border w-fit ${getStatusBadge(contract.statut)}`}>
+                  {contract.statut === "Actif & Signé" ? <CheckCircle2 className="w-3 h-3" /> : <AlertCircle className="w-3 h-3" />}
+                  {contract.statut}
+                </span>
+                <div className="flex items-center justify-end gap-2">
+                  {profile?.role === "admin" && (
+                    <>
+                      <button onClick={() => handleOpenModal(contract)} className="p-1.5 text-stone-400 hover:text-orange-700 transition-colors">
+                        <PenSquare className="w-4 h-4" />
+                      </button>
+                      <button onClick={() => handleDelete(contract._id)} className="p-1.5 text-stone-400 hover:text-rose-600 transition-colors">
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </>
+                  )}
+                  <button className="p-1.5 text-stone-400 hover:text-stone-600 transition-colors">
+                    <MoreVertical className="w-4 h-4" />
+                  </button>
+                </div>
+              </article>
+            ))
+          )}
         </div>
       </div>
 
