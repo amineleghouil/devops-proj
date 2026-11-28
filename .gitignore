@@ -11,3 +11,12 @@ backend/.env
 !.env.example
 
 frontend/.gitignore
+
+# Terraform state, credentials, and local provider files
+**/.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+*.tfvars.json
+*.tfplan
+crash.log
