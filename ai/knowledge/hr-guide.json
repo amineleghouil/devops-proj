@@ -1,0 +1,37 @@
+[
+  {
+    "id": "leave-request",
+    "title": "Demander un congé",
+    "text": "Dans Congés, un collaborateur peut créer une demande en indiquant le type de congé, les dates et le motif. Une fiche employé doit être associée à son compte. La date de début ne peut pas être passée, la date de fin doit suivre la date de début et une demande en attente ou approuvée ne peut pas chevaucher la même période. La demande est ensuite en attente de décision."
+  },
+  {
+    "id": "leave-review",
+    "title": "Suivre et gérer les congés",
+    "text": "Dans Congés, les collaborateurs consultent leurs propres demandes. Les administrateurs consultent les demandes et peuvent les approuver ou les refuser. Une demande en attente peut être modifiée par son auteur ou un administrateur. Contactez le service RH pour connaître les règles et soldes de congés de votre entreprise."
+  },
+  {
+    "id": "attendance",
+    "title": "Présences et pointage",
+    "text": "La page Présences & Pointage permet d'accéder au pointage et à l'historique. Le pointage peut utiliser la localisation et les horaires configurés. En cas de problème de localisation ou d'anomalie, contactez un administrateur RH."
+  },
+  {
+    "id": "absence",
+    "title": "Absences et retards",
+    "text": "La page Absences permet de consulter les absences et retards. Les règles de gestion et de justification dépendent de votre organisation ; pour connaître votre situation personnelle, contactez le service RH."
+  },
+  {
+    "id": "account",
+    "title": "Compte et mot de passe",
+    "text": "Sur la page de connexion, le lien Mot de passe oublié permet de demander une réinitialisation. Le lien envoyé par e-mail permet ensuite de définir un nouveau mot de passe. Les paramètres du compte permettent également de changer le mot de passe."
+  },
+  {
+    "id": "suggestions",
+    "title": "Boîte à idées",
+    "text": "La Boîte à idées permet aux collaborateurs de partager des suggestions dans l'application."
+  },
+  {
+    "id": "admin",
+    "title": "Administration RH",
+    "text": "Les administrateurs disposent des pages Collaborateurs, Postes, Départements, Contrats et Documents pour gérer les données RH. L'accès à ces pages est réservé aux administrateurs."
+  }
+]
