@@ -19,6 +19,7 @@ const attendanceRoutes = require("./routes/attendanceRoutes");
 const correctionRoutes = require("./routes/correctionRoutes");
 const scheduleRoutes = require("./routes/scheduleRoutes");
 const companySettingsRoutes = require("./routes/companySettingsRoutes");
+const assistantRoutes = require("./routes/assistantRoutes");
 
 const app = express();
 
@@ -46,6 +47,7 @@ app.use("/api/attendances", attendanceRoutes);
 app.use("/api/corrections", correctionRoutes);
 app.use("/api/schedules", scheduleRoutes);
 app.use("/api/company-settings", companySettingsRoutes);
+app.use("/api/assistant", assistantRoutes);
 app.use("/api/dashboard", dashboardRoutes);
 app.use("/api/departments", departmentRoutes);
 app.use("/api/users", userRoutes);
