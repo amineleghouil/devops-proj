@@ -47,3 +47,5 @@ With Node.js 22 installed, run `npm ci` in both `backend` and `frontend`. Set `M
 Run backend tests with `npm test` in `backend`, using a dedicated test database via `MONGO_URI` and a test `JWT_SECRET`; tests must not point at data you need. Run `npm test` in `ai` and `npm run build` in `frontend`. GitHub Actions performs these checks plus container builds.
 
 The existing [Render Terraform configuration](terraform/README.md) covers the frontend and backend only. A cloud deployment needs a separately hosted AI service and `AI_SERVICE_URL` configured on the backend before the assistant can work there.
+
+For a distinction between reconstructed commit dates and actual pull request merges, see the [DevOps project timeline](docs/devops-timeline.md).
