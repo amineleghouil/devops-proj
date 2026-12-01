@@ -13,8 +13,9 @@ terraform {
 provider "render" {}
 
 resource "render_web_service" "api" {
-  name              = "gestion-rh-api"
+  name              = var.api_service_name
   plan              = "free"
+  environment_id    = var.render_environment_id
   region            = var.render_region
   health_check_path = "/health"
 
@@ -24,7 +25,7 @@ resource "render_web_service" "api" {
       branch          = var.repository_branch
       auto_deploy     = true
       context         = "."
-      dockerfile_path = "./backend/Dockerfile.render"
+      dockerfile_path = "backend/Dockerfile.render"
     }
   }
 
@@ -40,7 +41,8 @@ resource "render_web_service" "api" {
 }
 
 resource "render_static_site" "frontend" {
-  name           = "gestion-rh-frontend"
+  name           = var.frontend_service_name
+  environment_id = var.render_environment_id
   repo_url       = var.repository_url
   branch         = var.repository_branch
   root_directory = "frontend"
