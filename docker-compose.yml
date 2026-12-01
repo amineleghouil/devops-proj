@@ -1,0 +1,44 @@
+services:
+  mongodb:
+    image: mongo:7
+    container_name: gestionrh-mongodb
+    restart: unless-stopped
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongodb_data:/data/db
+    networks:
+      - gestionrh-network
+  backend:
+    build:
+      context: ./backend
+    container_name: gestionrh-backend
+    restart: unless-stopped
+    ports:
+      - "5000:5000"
+    environment:
+      PORT: 5000
+      MONGO_URI: mongodb://mongodb:27017/gestion_rh
+      JWT_SECRET: gestion_rh_docker_secret
+    depends_on:
+      - mongodb
+    networks:
+      - gestionrh-network
+  frontend:
+    build:
+      context: ./frontend
+    container_name: gestionrh-frontend
+    restart: unless-stopped
+    ports:
+      - "5173:5173"
+    environment:
+      VITE_API_URL: http://localhost:5000/api
+    depends_on:
+      - backend
+    networks:
+      - gestionrh-network
+volumes:
+  mongodb_data:
+networks:
+  gestionrh-network:
+    driver: bridge

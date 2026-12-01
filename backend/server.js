@@ -1,59 +1,30 @@
-const express = require("express"); 
-const mongoose = require("mongoose"); 
-const cors = require("cors"); 
-require("dotenv").config(); 
 
-// Import des routes
-const authRoutes = require("./routes/authRoutes");
-const employeeRoutes = require("./routes/employeeRoutes");
-const leaveRoutes = require("./routes/leaveRoutes");
-const absenceRoutes = require("./routes/absenceRoutes");
-const pointageRoutes = require("./routes/pointageRoutes");
-const dashboardRoutes = require("./routes/dashboardRoutes");
-const departmentRoutes = require("./routes/departmentRoutes");
-const userRoutes = require("./routes/userRoutes");
-const positionRoutes = require("./routes/positionRoutes");
-const contractRoutes = require("./routes/contractRoutes");
-const documentRoutes = require("./routes/documentRoutes");
-const suggestionRoutes = require("./routes/suggestionRoutes");
-const evaluationRoutes = require("./routes/evaluationRoutes");
+const mongoose = require("mongoose");
+require("dotenv").config();
 
-const app = express(); 
+const app = require("./app");
+const { initAttendanceCron } = require("./cron/attendanceCron");
 
-// 1. Middlewares globaux
-app.use(cors()); 
-app.use(express.json()); 
-
-// 2. Déclaration des routes
-app.get("/", (req, res) => { 
-  res.json({ message: "API Gestion RH MERN fonctionne" }); 
-}); 
-
-app.use("/api/auth", authRoutes); 
-app.use("/api/employees", employeeRoutes);
-app.use("/api/leaves", leaveRoutes);
-app.use("/api/absences", absenceRoutes);
-app.use("/api/pointage", pointageRoutes);
-app.use("/api/dashboard", dashboardRoutes);
-app.use("/api/departments", departmentRoutes);
-app.use("/api/users", userRoutes);
-app.use("/api/positions", positionRoutes);
-app.use("/api/contracts", contractRoutes);
-app.use("/api/documents", documentRoutes);
-app.use("/api/suggestions", suggestionRoutes);
-app.use("/api/evaluations", evaluationRoutes);
-// 3. Connexion BDD et Lancement du serveur
 const PORT = process.env.PORT || 5000;
 
-mongoose 
-  .connect(process.env.MONGO_URI) 
-  .then(() => { 
-    console.log("MongoDB connecté"); 
-    
-    app.listen(PORT, () => { 
-      console.log(`Serveur lancé sur le port ${PORT}`); 
-    }); 
-  }) 
-  .catch((error) => { 
-    console.error("Erreur MongoDB :", error.message); 
-  });
+async function startServer() {
+  try {
+    await mongoose.connect(process.env.MONGO_URI);
+    console.log("MongoDB connecté");
+
+    initAttendanceCron();
+
+    app.listen(PORT, () => {
+      console.log(`Serveur lancé sur le port ${PORT}`);
+    });
+  } catch (error) {
+    console.error("Erreur MongoDB :", error.message);
+    process.exitCode = 1;
+  }
+}
+
+if (require.main === module) {
+  startServer();
+}
+
+module.exports = { app, startServer };

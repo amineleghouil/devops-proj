@@ -2,7 +2,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import api from '../api/axios';
 import { useOutletContext } from 'react-router-dom';
 import { 
-  FolderLock, Search, Plus, Filter, MoreVertical, Database,
+  FolderLock, Search,  Filter, MoreVertical, Database,
   FileBadge, Users, CheckCircle, UploadCloud,
   X, PenSquare, Trash2, File as FileIcon, FileText, Image as ImageIcon
 } from 'lucide-react';
@@ -181,33 +181,6 @@ const Documents = () => {
         )}
       </div>
 
-      {/* Stats Bar */}
-      <div className="bg-slate-900 text-white rounded-2xl p-4 flex flex-col md:flex-row items-center justify-between gap-4">
-        <div className="flex items-center gap-3">
-          <Database className="w-8 h-8 text-blue-400" />
-          <div>
-            <p className="text-xs text-slate-400 font-medium">STOCKAGE UTILISÉ</p>
-            <p className="text-lg font-bold">45.8 GB <span className="text-sm font-normal text-slate-400">/ 500 GB</span></p>
-          </div>
-        </div>
-        <div className="hidden md:block w-px h-10 bg-slate-700"></div>
-        <div className="flex items-center gap-3">
-          <FileBadge className="w-8 h-8 text-emerald-400" />
-          <div>
-            <p className="text-xs text-slate-400 font-medium">CONFORMITÉ eIDAS</p>
-            <p className="text-lg font-bold">{stats.complianceRate}% Sécurisé</p>
-          </div>
-        </div>
-        <div className="hidden md:block w-px h-10 bg-slate-700"></div>
-        <div className="flex items-center gap-3">
-          <Users className="w-8 h-8 text-amber-400" />
-          <div>
-            <p className="text-xs text-slate-400 font-medium">DISTRIBUTION (Mois)</p>
-            <p className="text-lg font-bold">142 Documents envoyés</p>
-          </div>
-        </div>
-      </div>
-
       {/* Category Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="bg-white p-5 rounded-2xl border-l-4 border-l-blue-500 border-y border-r border-y-slate-200/60 border-r-slate-200/60 shadow-sm cursor-pointer hover:bg-slate-50 transition" onClick={() => setCategoryFilter('Bulletins de Paie')}>
@@ -253,99 +226,54 @@ const Documents = () => {
           </div>
         </div>
 
-        {/* Table */}
-        <div className="overflow-x-auto">
-          <table className="w-full text-left">
-            <thead className="bg-white border-b border-slate-100">
-              <tr>
-                <th className="px-6 py-4 text-[11px] font-bold text-slate-400 uppercase tracking-wider w-10">
-                  <input type="checkbox" className="rounded text-blue-600 border-slate-300 focus:ring-blue-500" />
-                </th>
-                <th className="px-6 py-4 text-[11px] font-bold text-slate-400 uppercase tracking-wider">Nom du document</th>
-                <th className="px-6 py-4 text-[11px] font-bold text-slate-400 uppercase tracking-wider">Catégorie</th>
-                <th className="px-6 py-4 text-[11px] font-bold text-slate-400 uppercase tracking-wider">Collaborateur associé</th>
-                <th className="px-6 py-4 text-[11px] font-bold text-slate-400 uppercase tracking-wider">Date & Taille</th>
-                <th className="px-6 py-4 text-[11px] font-bold text-slate-400 uppercase tracking-wider">Confidentialité</th>
-                <th className="px-6 py-4 text-[11px] font-bold text-slate-400 uppercase tracking-wider text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {loading ? (
-                <tr>
-                  <td colSpan="7" className="px-6 py-8 text-center text-slate-500">Chargement des documents...</td>
-                </tr>
-              ) : filteredDocuments.length === 0 ? (
-                <tr>
-                  <td colSpan="7" className="px-6 py-8 text-center text-slate-500">Aucun document trouvé.</td>
-                </tr>
-              ) : (
-                filteredDocuments.map(doc => (
-                  <tr key={doc._id} className="hover:bg-slate-50/50 transition-colors">
-                    <td className="px-6 py-4">
-                      <input type="checkbox" className="rounded text-blue-600 border-slate-300 focus:ring-blue-500" />
-                    </td>
-                    <td className="px-6 py-4">
-                      <div className="flex items-center gap-3">
-                        {getFormatIcon(doc.format)}
-                        <div>
-                          <p className="text-sm font-semibold text-slate-900">{doc.nom}</p>
-                          <p className="text-[10px] text-slate-500 font-mono">SHA256: {doc.hashSha256 || '...A9F2B'}</p>
-                        </div>
-                      </div>
-                    </td>
-                    <td className="px-6 py-4">
-                      <span className={`inline-flex items-center px-2 py-1 rounded-full text-[11px] font-bold ${getCategoryBadge(doc.categorie)}`}>
-                        {doc.categorie}
-                      </span>
-                    </td>
-                    <td className="px-6 py-4">
-                      <div className="flex items-center gap-3">
-                        <div className="w-8 h-8 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center font-bold text-xs">
-                          {doc.collaborateurNom ? doc.collaborateurNom.substring(0, 2).toUpperCase() : 'XX'}
-                        </div>
-                        <div>
-                          <p className="text-sm font-medium text-slate-900">{doc.collaborateurNom || 'Non assigné'}</p>
-                          <p className="text-xs text-slate-500">{doc.collaborateurPoste || '-'}</p>
-                        </div>
-                      </div>
-                    </td>
-                    <td className="px-6 py-4">
-                      <p className="text-sm text-slate-900">{doc.createdAt ? new Date(doc.createdAt).toLocaleDateString('fr-FR') : '-'}</p>
-                      <p className="text-xs text-slate-500">{doc.taille || '1.0 MB'}</p>
-                    </td>
-                    <td className="px-6 py-4">
-                      <span className={`inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-bold border ${getConfidentialityBadge(doc.confidentialite)}`}>
-                        {doc.confidentialite}
-                      </span>
-                    </td>
-                    <td className="px-6 py-4">
-                      <div className="flex items-center justify-end gap-2">
-                        {profile?.role === 'admin' && (
-                          <>
-                            <button 
-                              onClick={() => handleOpenModal(doc)}
-                              className="p-1.5 text-slate-400 hover:text-blue-600 transition-colors"
-                            >
-                              <PenSquare className="w-4 h-4" />
-                            </button>
-                            <button 
-                              onClick={() => handleDelete(doc._id)}
-                              className="p-1.5 text-slate-400 hover:text-rose-600 transition-colors"
-                            >
-                              <Trash2 className="w-4 h-4" />
-                            </button>
-                          </>
-                        )}
-                        <button className="p-1.5 text-slate-400 hover:text-slate-600 transition-colors">
-                          <MoreVertical className="w-4 h-4" />
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
+        <div className="p-4 data-stack">
+          {loading ? (
+            <div className="data-card text-center text-stone-500">Chargement des documents...</div>
+          ) : filteredDocuments.length === 0 ? (
+            <div className="data-card text-center text-stone-500">Aucun document trouvé.</div>
+          ) : (
+            filteredDocuments.map((doc) => (
+              <article key={doc._id} className="data-row grid grid-cols-1 lg:grid-cols-[1.4fr_0.8fr_1fr_auto] gap-4 items-center">
+                <div className="flex items-center gap-3 min-w-0">
+                  {getFormatIcon(doc.format)}
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold text-stone-900 truncate">{doc.nom}</p>
+                    <p className="text-[10px] text-stone-500 font-mono">SHA256: {doc.hashSha256 || "...A9F2B"}</p>
+                  </div>
+                </div>
+                <div>
+                  <span className={`inline-flex items-center px-2 py-1 rounded-full text-[11px] font-bold ${getCategoryBadge(doc.categorie)}`}>
+                    {doc.categorie}
+                  </span>
+                  <p className="text-xs text-stone-500 mt-1">
+                    {doc.createdAt ? new Date(doc.createdAt).toLocaleDateString("fr-FR") : "-"} · {doc.taille || "1.0 MB"}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-sm font-medium text-stone-900">{doc.collaborateurNom || "Non assigné"}</p>
+                  <p className="text-xs text-stone-500">{doc.collaborateurPoste || "-"}</p>
+                  <span className={`mt-1 inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-bold border ${getConfidentialityBadge(doc.confidentialite)}`}>
+                    {doc.confidentialite}
+                  </span>
+                </div>
+                <div className="flex items-center justify-end gap-2">
+                  {profile?.role === "admin" && (
+                    <>
+                      <button onClick={() => handleOpenModal(doc)} className="p-1.5 text-stone-400 hover:text-orange-700 transition-colors">
+                        <PenSquare className="w-4 h-4" />
+                      </button>
+                      <button onClick={() => handleDelete(doc._id)} className="p-1.5 text-stone-400 hover:text-rose-600 transition-colors">
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </>
+                  )}
+                  <button className="p-1.5 text-stone-400 hover:text-stone-600 transition-colors">
+                    <MoreVertical className="w-4 h-4" />
+                  </button>
+                </div>
+              </article>
+            ))
+          )}
         </div>
       </div>
 

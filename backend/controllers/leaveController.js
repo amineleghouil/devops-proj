@@ -1,11 +1,6 @@
 const Leave = require("../models/Leave");
 const Employee = require("../models/Employee");
-
-const calculateDays = (startDate, endDate) => {
-  const start = new Date(startDate);
-  const end = new Date(endDate);
-  return Math.floor((end - start) / 86400000) + 1;
-};
+const { calculateDays } = require("../utils/leaveUtils");
 
 const getLeaves = async (req, res) => {
   const filter = {};

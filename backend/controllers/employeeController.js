@@ -1,4 +1,6 @@
 const Employee = require("../models/Employee");
+const Position = require("../models/Position");
+const Department = require("../models/Department");
 const User = require("../models/User");
 const { sendAccountInvitationEmail } = require("../utils/emailService");
 
@@ -26,7 +28,18 @@ const getEmployees = async (req, res) => {
     if (departement) filter.departement = departement;
     if (statut) filter.statut = statut;
 
-    const employees = await Employee.find(filter).sort({ createdAt: -1 });
+    // Règle formelle : Ne jamais inclure les administrateurs dans la liste des collaborateurs
+    const adminUsers = await User.find({ role: "admin" }).select("email employee");
+    const adminEmails = adminUsers.map((a) => a.email.toLowerCase());
+    const adminEmpIds = adminUsers.filter((a) => a.employee).map((a) => a.employee);
+    filter.email = { ...(filter.email ? { $eq: filter.email } : {}), $nin: adminEmails };
+    if (adminEmpIds.length > 0) {
+      filter._id = { ...(filter._id ? { $eq: filter._id } : {}), $nin: adminEmpIds };
+    }
+
+    const employees = await Employee.find(filter)
+      .populate("position", "title department status")
+      .sort({ createdAt: -1 });
 
     // Récupération des comptes utilisateurs associés
     const employeeIds = employees.map((e) => e._id);
@@ -62,7 +75,7 @@ const getEmployeeById = async (req, res) => {
       }
     }
 
-    const employee = await Employee.findById(req.params.id);
+    const employee = await Employee.findById(req.params.id).populate("position");
     if (!employee) {
       return res.status(404).json({ message: "Employé introuvable" });
     }
@@ -86,15 +99,33 @@ const createEmployee = async (req, res) => {
       email,
       telephone,
       adresse,
+      position: positionId,
       poste,
       departement,
       typeContrat,
       dateEmbauche,
       salaire,
       statut,
-      sendInvitation = true, // Par défaut, invite automatiquement le collaborateur
+      sendInvitation = true,
       role = "employe",
     } = req.body;
+
+    // Règle formelle : Ne pas ajouter l'admin en tant que collaborateur
+    if (role === "admin") {
+      return res.status(400).json({
+        message: "Impossible d'ajouter un administrateur en tant qu'employé/collaborateur. L'administrateur supervise le système et peut diriger un département sans être employé.",
+      });
+    }
+
+    const adminUser = await User.findOne({
+      email: email?.toLowerCase(),
+      role: "admin",
+    });
+    if (adminUser) {
+      return res.status(400).json({
+        message: "Impossible d'ajouter un administrateur en tant que collaborateur. Cette adresse e-mail appartient déjà au compte Administrateur.",
+      });
+    }
 
     const existing = await Employee.findOne({
       $or: [
@@ -109,6 +140,24 @@ const createEmployee = async (req, res) => {
       });
     }
 
+    let resolvedPoste = poste || "";
+    let resolvedDept = departement || "";
+    let assignedPos = null;
+
+    if (positionId) {
+      assignedPos = await Position.findById(positionId).populate("department");
+      if (!assignedPos) {
+        return res.status(400).json({ message: "Le poste choisi n'existe pas." });
+      }
+      if (assignedPos.employee || assignedPos.status === "OCCUPIED") {
+        return res.status(409).json({
+          message: "Ce poste est déjà occupé par un autre employé. Un poste ne peut accueillir qu'un seul employé.",
+        });
+      }
+      resolvedPoste = assignedPos.title;
+      resolvedDept = assignedPos.department?.name || "";
+    }
+
     const employee = await Employee.create({
       matricule,
       nom,
@@ -116,18 +165,27 @@ const createEmployee = async (req, res) => {
       email,
       telephone,
       adresse,
-      poste,
-      departement,
+      position: positionId || null,
+      poste: resolvedPoste,
+      departement: resolvedDept,
       typeContrat,
       dateEmbauche,
       salaire,
       statut: statut || "Actif",
     });
 
+    // Mettre à jour le poste pour le marquer OCCUPIED et lui lier l'employé
+    if (assignedPos) {
+      assignedPos.employee = employee._id;
+      assignedPos.status = "OCCUPIED";
+      assignedPos.isOpen = false;
+      assignedPos.openings = 0;
+      await assignedPos.save();
+    }
+
     let createdUser = null;
     let activationUrl = null;
 
-    // Si demandé, création automatique du compte utilisateur "pending" et envoi du lien sécurisé
     const shouldSendInvitation = sendInvitation === true || sendInvitation === "true";
     if (shouldSendInvitation) {
       let user = await User.findOne({
@@ -175,7 +233,7 @@ const createEmployee = async (req, res) => {
         };
 
         return res.status(201).json({
-          message: "Collaborateur ajouté avec succès. Une invitation sécurisée a été transmise à son adresse e-mail. Votre rôle d'administrateur est terminé : le compte est en attente d'activation par l'employé.",
+          message: "Collaborateur ajouté avec succès. Une invitation sécurisée a été transmise à son adresse e-mail.",
           employee,
           userAccount: createdUser,
           isRealEmailSent: emailResult.isRealEmailSent,
@@ -198,12 +256,36 @@ const createEmployee = async (req, res) => {
       userAccount: createdUser,
     });
   } catch (error) {
+    if (error.code === 11000) {
+      return res.status(409).json({
+        message: "Conflit d'unicité : un employé ne peut occuper qu'un seul poste.",
+      });
+    }
     res.status(400).json({ message: error.message });
   }
 };
 
 const updateEmployee = async (req, res) => {
   try {
+    const currentEmp = await Employee.findById(req.params.id);
+    if (!currentEmp) {
+      return res.status(404).json({ message: "Employé introuvable" });
+    }
+
+    if (currentEmp) {
+      if (req.body.email) {
+        const adminUser = await User.findOne({
+          email: req.body.email.toLowerCase(),
+          role: "admin",
+        });
+        if (adminUser) {
+          return res.status(400).json({
+            message: "Impossible d'affecter l'adresse email d'un administrateur à un collaborateur.",
+          });
+        }
+      }
+    }
+
     const duplicate = await Employee.findOne({
       _id: { $ne: req.params.id },
       $or: [
@@ -218,14 +300,78 @@ const updateEmployee = async (req, res) => {
       });
     }
 
+    const oldPosId = currentEmp.position ? String(currentEmp.position) : null;
+    let newPosId = oldPosId;
+
+    if (req.body.position !== undefined) {
+      newPosId = req.body.position ? String(req.body.position) : null;
+
+      if (newPosId && newPosId !== oldPosId) {
+        const targetPos = await Position.findById(newPosId).populate("department");
+        if (!targetPos) {
+          return res.status(400).json({ message: "Le poste choisi n'existe pas." });
+        }
+        if (targetPos.employee && String(targetPos.employee) !== String(currentEmp._id)) {
+          return res.status(409).json({
+            message: "Ce poste est déjà occupé par un autre employé.",
+          });
+        }
+        req.body.poste = targetPos.title;
+        req.body.departement = targetPos.department?.name || "";
+      } else if (!newPosId && oldPosId) {
+        req.body.poste = "";
+        req.body.departement = "";
+      }
+    }
+
     const employee = await Employee.findByIdAndUpdate(
       req.params.id,
       req.body,
       { new: true, runValidators: true }
     );
 
-    if (!employee) {
-      return res.status(404).json({ message: "Employé introuvable" });
+    // Synchronisation de la libération de l'ancien poste si changé
+    if (oldPosId && oldPosId !== newPosId) {
+      await Position.findByIdAndUpdate(oldPosId, {
+        employee: null,
+        status: "OPEN",
+        isOpen: true,
+        openings: 1,
+      });
+    }
+
+    // Synchronisation de l'affectation du nouveau poste
+    if (newPosId && newPosId !== oldPosId) {
+      await Position.findByIdAndUpdate(newPosId, {
+        employee: employee._id,
+        status: "OCCUPIED",
+        isOpen: false,
+        openings: 0,
+      });
+    }
+
+    // Règle Métier : Départ / Désactivation logique (statut = "Inactif")
+    // Conserve le document Employee et tout son historique (pointages, absences, évaluations),
+    // mais libère le poste qu'il occupait (qui redevient OPEN) et retire sa fonction de chef de département (qui passe à Sans chef).
+    if (req.body.statut === "Inactif") {
+      // 1. Libérer le poste (conservé et rouvert au recrutement)
+      if (employee.position) {
+        await Position.findByIdAndUpdate(employee.position, {
+          employee: null,
+          status: "OPEN",
+          isOpen: true,
+          openings: 1,
+        });
+        employee.position = null;
+        employee.poste = "";
+        await employee.save();
+      }
+
+      // 2. Libérer la fonction de chef de département (le département est conservé et passe à "Sans chef")
+      await Department.updateMany(
+        { manager: employee._id },
+        { $set: { manager: null } }
+      );
     }
 
     // Synchronisation avec le compte utilisateur rattaché
@@ -238,7 +384,6 @@ const updateEmployee = async (req, res) => {
         linkedUser.name = `${employee.prenom} ${employee.nom}`;
       }
 
-      // Offboarding automatique : si le statut de l'employé devient "Inactif", on suspend son compte utilisateur
       if (req.body.statut === "Inactif" && linkedUser.status === "active") {
         linkedUser.status = "suspended";
       }
@@ -251,6 +396,11 @@ const updateEmployee = async (req, res) => {
       employee,
     });
   } catch (error) {
+    if (error.code === 11000) {
+      return res.status(409).json({
+        message: "Conflit d'unicité : un employé ne peut occuper qu'un seul poste.",
+      });
+    }
     res.status(400).json({ message: error.message });
   }
 };
@@ -262,10 +412,24 @@ const deleteEmployee = async (req, res) => {
       return res.status(404).json({ message: "Employé introuvable" });
     }
 
-    // Suppression / dissociation du compte utilisateur lié lors du départ
+    // Scénario 1 & 3 : Libérer tout poste occupé par cet employé (le poste est CONSERVÉ et redevient OPEN)
+    await Position.updateMany(
+      { employee: employee._id },
+      { $set: { employee: null, status: "OPEN", isOpen: true, openings: 1 } }
+    );
+
+    // Scénario 2 & 3 : Libérer la fonction de chef de département (le département est CONSERVÉ et passe à "Sans chef")
+    await Department.updateMany(
+      { manager: employee._id },
+      { $set: { manager: null } }
+    );
+
+    // Suppression du compte utilisateur d'accès lié
     await User.deleteMany({ employee: employee._id });
 
-    res.status(200).json({ message: "Employé et son compte d'accès supprimés avec succès" });
+    res.status(200).json({
+      message: "Employé supprimé avec succès. Le poste a été libéré (ouvert au recrutement) et le département conservé.",
+    });
   } catch (error) {
     res.status(500).json({ message: error.message });
   }

@@ -62,7 +62,18 @@ const userSchema = new mongoose.Schema(
       ref: "Employee",
       default: null,
     },
-  }, 
+
+    // Notifications internes (décisions RH, etc.)
+    notifications: [
+      {
+        type: { type: String, default: "info" },
+        message: { type: String, default: "" },
+        absenceId: { type: mongoose.Schema.Types.ObjectId, ref: "Absence", default: null },
+        lu: { type: Boolean, default: false },
+        createdAt: { type: Date, default: Date.now },
+      }
+    ],
+  },
   { 
     timestamps: true, 
   } 
