@@ -23,3 +23,27 @@ test('does not create an absence record without an actual user', async () => {
   expect(result).toBeNull();
   expect(findAttendance).not.toHaveBeenCalled();
 });
+
+test('requestBackgroundSync runs once per day key within the throttle window', async () => {
+  const { requestBackgroundSync, resetBackgroundSyncState } = require('../../utils/attendanceService');
+  resetBackgroundSyncState();
+  const schedule = jest.spyOn(WorkSchedule, 'getDefaultSchedule').mockResolvedValue({ workingDays: [1, 2, 3, 4, 5] });
+  jest.spyOn(Employee, 'find').mockResolvedValue([]);
+  const monday = new Date('2026-11-30T12:00:00Z');
+
+  const first = requestBackgroundSync(monday);
+  const concurrent = requestBackgroundSync(monday);
+  expect(concurrent).toBe(first);
+  await first;
+  await requestBackgroundSync(monday);
+
+  expect(schedule).toHaveBeenCalledTimes(1);
+});
+
+test('requestBackgroundSync never rejects when synchronization fails', async () => {
+  const { requestBackgroundSync, resetBackgroundSyncState } = require('../../utils/attendanceService');
+  resetBackgroundSyncState();
+  jest.spyOn(console, 'error').mockImplementation(() => {});
+  jest.spyOn(WorkSchedule, 'getDefaultSchedule').mockRejectedValue(new Error('db down'));
+  await expect(requestBackgroundSync(new Date('2026-11-30T12:00:00Z'))).resolves.toBeUndefined();
+});
