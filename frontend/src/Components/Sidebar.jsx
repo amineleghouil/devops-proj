@@ -3,7 +3,7 @@ import { Link, useLocation } from "react-router-dom";
 import { 
   LayoutDashboard, Users, Building2, CalendarX, FileText, 
   Award, Folder, Settings, X, Fingerprint, LogOut, Wifi, 
-  AlertTriangle, CheckCircle, Clock, Briefcase, Lightbulb
+  AlertTriangle, CheckCircle, Clock, Briefcase, Lightbulb, MessageCircle
 } from "lucide-react";
 import api from "../api/axios";
 import useIdleTimeout from "../hooks/useIdleTimeout";
@@ -19,6 +19,7 @@ const adminNavItems = [
   { label: "Contrats",        path: "/contracts",  icon: FileText },
   { label: "Documents",       path: "/documents",  icon: Folder },
   { label: "Boîte à idées",   path: "/suggestions",icon: Lightbulb },
+  { label: "Assistant RH",   path: "/assistant", icon: MessageCircle },
   { label: "Paramètres",      path: "/settings",   icon: Settings },
 ];
 
@@ -28,6 +29,7 @@ const employeeNavItems = [
   { label: "Congés",          path: "/leaves",     icon: CalendarX },
   { label: "Absences",        path: "/absences",   icon: Clock },
   { label: "Boîte à idées",   path: "/suggestions",icon: Lightbulb },
+  { label: "Assistant RH",   path: "/assistant", icon: MessageCircle },
   { label: "Gmail",           path: "https://mail.google.com/", isExternal: true },
   { label: "Paramètres",      path: "/settings",   icon: Settings },
 ];

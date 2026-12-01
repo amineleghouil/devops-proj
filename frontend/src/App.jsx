@@ -17,6 +17,7 @@ import Settings from "./pages/Settings";
 import Positions from "./pages/Positions";
 import Departments from "./pages/Departments";
 import Attendance from "./pages/Attendance";
+import Assistant from "./pages/Assistant";
 import { getDefaultPath } from "./auth/session";
 
 function AppRoutes() {
@@ -38,6 +39,7 @@ function AppRoutes() {
           <Route path="/absences" element={<Absences />} />
           <Route path="/suggestions" element={<Suggestions />} />
           <Route path="/settings" element={<Settings />} />
+          <Route path="/assistant" element={<Assistant />} />
         </Route>
       </Route>
 
