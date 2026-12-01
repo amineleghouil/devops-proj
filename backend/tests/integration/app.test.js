@@ -7,7 +7,8 @@ const request = require("supertest");
 const app = require("../../app");
 
 beforeAll(async () => {
-  await mongoose.connect(process.env.MONGO_URI);
+  // MongoDB driver workaround for Jest environments without dynamic imports (NODE-7832).
+  await mongoose.connect(process.env.MONGO_URI, { serverSelectionTimeoutMS: 4000, runtimeAdapters: { os: require("node:os") } });
 });
 
 afterAll(async () => {
