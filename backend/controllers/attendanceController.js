@@ -13,7 +13,7 @@ const {
   getCurrentWindowInfo,
   computeDailySummary,
   syncSessionAbsence,
-  detectAndSyncUnjustifiedAbsences,
+  requestBackgroundSync,
 } = require("../utils/attendanceService");
 
 // @desc    Obtenir l'état en temps réel de la badgeuse (fenêtres horaires & autorisations)
@@ -693,7 +693,7 @@ exports.getAllAttendances = async (req, res) => {
     const filter = { employee: { $ne: null } };
 
     const targetDate = date ? normalizeDate(new Date(date)) : normalizeDate(new Date());
-    await detectAndSyncUnjustifiedAbsences(targetDate);
+    requestBackgroundSync(targetDate);
 
     if (date) {
       filter.date = targetDate;
@@ -760,7 +760,7 @@ exports.getDashboardStats = async (req, res) => {
     const targetDate = req.query.date ? normalizeDate(new Date(req.query.date)) : normalizeDate(new Date());
 
     // Détection automatique en temps réel des absences de pointage non justifiées
-    await detectAndSyncUnjustifiedAbsences(targetDate);
+    requestBackgroundSync(targetDate);
 
     // 1. Nombre total d'employés actifs attendus
     const totalEmployees = await Employee.countDocuments({ statut: "Actif" });

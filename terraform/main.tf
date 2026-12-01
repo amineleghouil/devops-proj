@@ -13,8 +13,9 @@ terraform {
 provider "render" {}
 
 resource "render_web_service" "api" {
-  name              = "gestion-rh-api"
+  name              = var.api_service_name
   plan              = "free"
+  environment_id    = var.render_environment_id
   region            = var.render_region
   health_check_path = "/health"
 
@@ -23,21 +24,25 @@ resource "render_web_service" "api" {
       repo_url        = var.repository_url
       branch          = var.repository_branch
       auto_deploy     = true
-      context         = "./backend"
-      dockerfile_path = "./backend/dockerfile"
+      context         = "."
+      dockerfile_path = "backend/Dockerfile.render"
     }
   }
 
   env_vars = {
-    NODE_ENV   = { value = "production" }
-    MONGO_URI  = { value = var.mongo_uri }
-    JWT_SECRET = { value = var.jwt_secret }
-    CLIENT_URL = { value = render_static_site.frontend.url }
+    NODE_ENV     = { value = "production" }
+    MONGO_URI    = { value = var.mongo_uri }
+    JWT_SECRET   = { value = var.jwt_secret }
+    CLIENT_URL   = { value = render_static_site.frontend.url }
+    AI_EMBEDDED  = { value = "true" }
+    GROQ_API_KEY = { value = var.groq_api_key }
+    GROQ_MODEL   = { value = var.groq_model }
   }
 }
 
 resource "render_static_site" "frontend" {
-  name           = "gestion-rh-frontend"
+  name           = var.frontend_service_name
+  environment_id = var.render_environment_id
   repo_url       = var.repository_url
   branch         = var.repository_branch
   root_directory = "frontend"

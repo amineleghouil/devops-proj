@@ -48,3 +48,22 @@ jobs:
         run: docker compose build
         env:
           JWT_SECRET: ci-test-secret
+      - name: Build Render backend image
+        run: docker build -f backend/Dockerfile.render -t gestion-rh-api:ci .
+
+  terraform:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: terraform
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: '1.9.8'
+      - name: Check formatting
+        run: terraform fmt -check -diff
+      - name: Init (no backend)
+        run: terraform init -backend=false -input=false
+      - name: Validate
+        run: terraform validate

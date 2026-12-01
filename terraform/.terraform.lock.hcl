@@ -6,6 +6,7 @@ provider "registry.terraform.io/render-oss/render" {
   constraints = "~> 1.9.1"
   hashes = [
     "h1:SPplXH6ekHdFE1pMaTGAOVO3xhbWKDP3DlNInNudDrw=",
+    "h1:jievCdX84n4y9QMLUpeRdGWwrJgVOP+5FxnkEOK2jMQ=",
     "zh:246e4b438054d8f9d47828373504b39b479a53cf5b444170c30f8b370bf51989",
     "zh:296a709eded9a1205af16396929e5e12f216190d571cb0c398c0604517fede72",
     "zh:60ec67073a919bd33880afd592b42998fe73c01f1bbee7de82b034e2dfa4dcb4",

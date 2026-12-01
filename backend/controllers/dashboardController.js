@@ -6,7 +6,7 @@ const Pointage = require("../models/Pointage");
 const CorrectionRequest = require("../models/CorrectionRequest");
 const User = require("../models/User");
 const Department = require("../models/Department");
-const { normalizeDate, detectAndSyncUnjustifiedAbsences, TIME_WINDOWS } = require("../utils/attendanceService");
+const { normalizeDate, requestBackgroundSync, TIME_WINDOWS } = require("../utils/attendanceService");
 
 const getDashboardStats = async (req, res) => {
   try {
@@ -23,11 +23,7 @@ const getDashboardStats = async (req, res) => {
 
     // Détecter et synchroniser automatiquement les absences non justifiées STRICTEMENT pour aujourd'hui ou les dates passées
     if (today.getTime() <= normalizeDate(now).getTime()) {
-      try {
-        await detectAndSyncUnjustifiedAbsences(targetDate);
-      } catch (syncErr) {
-        console.error("Erreur sync absences dashboard:", syncErr.message);
-      }
+      requestBackgroundSync(targetDate);
     }
 
     // =========================================================================

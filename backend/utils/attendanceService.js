@@ -835,6 +835,39 @@ async function syncPastBusinessDays(daysBack = 30) {
 }
 
 /**
+ * Synchronisation non bloquante pour les lectures (pages absences / présences / dashboard).
+ * Le cron reste la source principale ; ici on limite à une exécution par jour cible
+ * toutes les BACKGROUND_SYNC_INTERVAL_MS et on mutualise les appels simultanés,
+ * pour que l'affichage n'attende jamais des centaines de requêtes MongoDB.
+ */
+const BACKGROUND_SYNC_INTERVAL_MS = 5 * 60 * 1000;
+const lastBackgroundSync = new Map();
+const runningBackgroundSync = new Map();
+
+function requestBackgroundSync(targetDate = new Date()) {
+  const key = normalizeDate(targetDate).getTime();
+  if (runningBackgroundSync.has(key)) return runningBackgroundSync.get(key);
+
+  const last = lastBackgroundSync.get(key);
+  if (last && Date.now() - last < BACKGROUND_SYNC_INTERVAL_MS) return Promise.resolve();
+
+  const run = detectAndSyncUnjustifiedAbsences(targetDate)
+    .catch((error) => console.error("Erreur sync absences (arrière-plan):", error.message))
+    .then(() => undefined)
+    .finally(() => {
+      lastBackgroundSync.set(key, Date.now());
+      runningBackgroundSync.delete(key);
+    });
+  runningBackgroundSync.set(key, run);
+  return run;
+}
+
+function resetBackgroundSyncState() {
+  lastBackgroundSync.clear();
+  runningBackgroundSync.clear();
+}
+
+/**
  * Fonction de compatibilité avec l'ancien evaluateClockInStatus
  */
 function evaluateClockInStatus(clockInDate) {
@@ -864,5 +897,7 @@ module.exports = {
   recordHalfDayUnjustifiedAbsence,
   detectAndSyncUnjustifiedAbsences,
   syncPastBusinessDays,
+  requestBackgroundSync,
+  resetBackgroundSyncState,
   evaluateClockInStatus,
 };

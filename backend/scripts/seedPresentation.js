@@ -1,4 +1,4 @@
-// Synthetic, insert-only data for the local Docker presentation database.
+// Synthetic, insert-only data for the presentation database.
 require('dotenv').config();
 const crypto = require('node:crypto');
 const mongoose = require('mongoose');
@@ -32,15 +32,25 @@ async function insertOnce(Model, data) {
   return true;
 }
 
+function isAllowedTarget(connectionString, allowRemote) {
+  try {
+    const uri = new URL(connectionString);
+    const local = uri.protocol === 'mongodb:' && ['mongodb', 'localhost', '127.0.0.1'].includes(uri.hostname);
+    const remote = uri.protocol === 'mongodb+srv:' && allowRemote === 'true';
+    return uri.pathname === '/gestion_rh' && (local || remote);
+  } catch {
+    return false;
+  }
+}
+
 async function seed() {
   const { MONGO_URI, DEMO_EMPLOYEE_PASSWORD } = process.env;
   if (!MONGO_URI || !DEMO_EMPLOYEE_PASSWORD || DEMO_EMPLOYEE_PASSWORD.length < 10) {
     throw new Error('Set MONGO_URI and DEMO_EMPLOYEE_PASSWORD (at least 10 characters).');
   }
-  // This script intentionally cannot target Atlas or another remote database.
-  const uri = new URL(MONGO_URI);
-  if (uri.protocol !== 'mongodb:' || !['mongodb', 'localhost', '127.0.0.1'].includes(uri.hostname) || uri.pathname !== '/gestion_rh') {
-    throw new Error('Presentation seed only supports the local gestion_rh database.');
+  // Remote SRV targets require explicit opt-in and the dedicated database name.
+  if (!isAllowedTarget(MONGO_URI, process.env.ALLOW_REMOTE_PRESENTATION_SEED)) {
+    throw new Error('Use the local gestion_rh database, or explicitly allow a remote gestion_rh SRV target.');
   }
   await mongoose.connect(MONGO_URI);
   const admin = await User.findOne({ role: 'admin', status: 'active' }).select('_id').lean();
@@ -76,4 +86,4 @@ async function seed() {
 }
 
 if (require.main === module) seed().catch(error => { console.error('Presentation seed failed:', error.message); process.exitCode = 1; }).finally(() => mongoose.disconnect());
-module.exports = { seed, people, id };
+module.exports = { seed, people, id, isAllowedTarget };

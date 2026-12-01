@@ -1,12 +1,12 @@
 # Render and MongoDB Atlas deployment
 
-This academic demo uses one free Render static site, one free Render web service, and a manually created free MongoDB Atlas cluster. It does not create a database or deploy Docker Compose to Render. Complete the steps in order. Keep the local Docker stack separate from the cloud database.
+This academic demo uses one free Render static site, one free Render web service, and a manually created free MongoDB Atlas cluster. The backend image includes the HR assistant, so it does not expose a separate AI service. It does not create a database or deploy Docker Compose to Render. Complete the steps in order. Keep the local Docker stack separate from the cloud database.
 
 ## Prerequisites
 
-1. Install Terraform (1.5 or later); see https://developer.hashicorp.com/terraform/install. Connect your GitHub repository to your Render workspace and push the deployment changes to the branch you intend to deploy. The current GitHub remote previously rejected pushes from the signed-in account; obtain write access or use an authorized account first.
+1. Install Terraform (1.5 or later); see https://developer.hashicorp.com/terraform/install. Connect your GitHub repository to your Render workspace and push the deployment changes to the branch you intend to deploy. The default repository is `amineleghouil/devops-proj`; verify Render is connected to that repository.
 2. Create a free Atlas cluster and a dedicated database user. Add your own current IP temporarily to the Atlas network access list for seeding. Add the backend service's shared outbound CIDR ranges from Render's service **Connect > Outbound** panel once the service exists. Before those ranges are available, the first deploy can fail its database health check; after allowlisting them, redeploy. See https://render.com/docs/outbound-ip-addresses. Render's ranges are shared with other customers, so use a strong, database-scoped Atlas user and synthetic data.
-3. Get the Atlas driver connection string and use `gestion_rh` as the database name. URL-encode special characters in the database password. Create a Render API key and find your workspace owner ID. Never commit them or paste them into chat.
+3. Get the Atlas driver connection string and use `gestion_rh` as the database name. URL-encode special characters in the database password. Create a Render API key, find your workspace owner ID, and have your Groq API key ready. Never commit them or paste them into chat.
 
 ## Configure and deploy
 
@@ -17,6 +17,7 @@ export RENDER_API_KEY='your-render-api-key'
 export RENDER_OWNER_ID='your-render-owner-id'
 export TF_VAR_mongo_uri='mongodb+srv://USER:PASSWORD@CLUSTER/gestion_rh?retryWrites=true&w=majority'
 export TF_VAR_jwt_secret='your-long-random-secret'
+export TF_VAR_groq_api_key='your-groq-api-key'
 terraform init
 terraform fmt -check
 terraform validate
@@ -50,7 +51,18 @@ npm ci
 node scripts/seedDemo.js
 ```
 
-The seed preserves existing records and will not reset an existing password. Remove your local IP from the Atlas allowlist when it is no longer needed. Visit the frontend and log in with the demo credentials. Render can redeploy automatically on Git pushes; the GitHub Actions tests run independently and do not gate deployment.
+The admin seed preserves existing records and will not reset an existing password. To add the five fictional presentation accounts after the admin exists, use the same terminal session and cloud demo database:
+
+```sh
+export DEMO_EMPLOYEE_PASSWORD='choose-a-separate-demo-password'
+export ALLOW_REMOTE_PRESENTATION_SEED=true
+node scripts/seedPresentation.js
+unset ALLOW_REMOTE_PRESENTATION_SEED
+```
+
+The presentation seed requires the `gestion_rh` database name, fails on identity collisions, and does not modify existing records. It only allows an Atlas SRV URI when the explicit opt-in is set. Keep passwords and connection strings out of Git and shared terminals. Remove your local IP from the Atlas allowlist when it is no longer needed. Visit the frontend and log in with the demo credentials. Render can redeploy automatically on Git pushes; the GitHub Actions tests run independently and do not gate deployment.
+
+The backend calls Groq directly for assistant questions and sends no MongoDB records to it. `TF_VAR_groq_model` can override the default model. Never commit the Groq key.
 
 Terraform's local state contains secrets in plaintext even when inputs are marked sensitive. Never commit, share, or upload the state or saved plan files; protect the machine and keep a secure backup of the state. If credentials are compromised, rotate them. Review any plan before applying; destroying resources removes the Render services but not the separately managed Atlas cluster.
 
