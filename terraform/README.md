@@ -1,73 +1,151 @@
-# Render and MongoDB Atlas deployment
+# Render deployment with Terraform
 
-This academic demo uses one free Render static site, one free Render web service, and a manually created free MongoDB Atlas cluster. The backend image includes the HR assistant, so it does not expose a separate AI service. It does not create a database or deploy Docker Compose to Render. Complete the steps in order. Keep the local Docker stack separate from the cloud database.
+Terraform manages the two Render services that run the application in production. MongoDB Atlas is created by hand and stays outside Terraform. Render deploys automatically from the `main` branch; Terraform owns the service configuration (names, region, plan, build settings, environment variables, routes).
+
+```mermaid
+flowchart LR
+    TF[Terraform<br/>main.tf + variables.tf] -->|Render API| API[Web service<br/>devops-proj-2<br/>Docker, free, oregon]
+    TF -->|Render API| FE[Static site<br/>gestion-rh-frontend<br/>free, global CDN]
+    GH[GitHub main branch] -->|auto-deploy on push| API
+    GH -->|auto-deploy on push| FE
+    FE -->|VITE_API_URL /api| API
+    API -->|MONGO_URI| DB[(MongoDB Atlas<br/>managed by hand)]
+    API -->|GROQ_API_KEY| AI[Groq API<br/>HR assistant]
+```
+
+## What Terraform manages
+
+| Resource | Render name | Type | Details | Live URL |
+| --- | --- | --- | --- | --- |
+| `render_web_service.api` | `devops-proj-2` | Web service (Docker) | Free plan, region `oregon`, image `backend/Dockerfile.render` built from the repository root, health check `/health`, branch `main`, auto-deploy | https://devops-proj-2.onrender.com |
+| `render_static_site.frontend` | `gestion-rh-frontend` | Static site | `frontend/`, `npm ci && npm run build`, publishes `dist`, rewrite `/*` → `/index.html`, branch `main`, auto-deploy | https://gestion-rh-frontend-z76l.onrender.com |
+
+Both services belong to the Render project environment **Production**.
+
+Environment variables set by Terraform (values are never stored in Git):
+
+| Service | Variables |
+| --- | --- |
+| Backend | `NODE_ENV`, `MONGO_URI`, `JWT_SECRET`, `CLIENT_URL` (the frontend URL), `AI_EMBEDDED`, `GROQ_API_KEY`, `GROQ_MODEL` |
+| Frontend | `NODE_VERSION`, `SKIP_INSTALL_DEPS`, `VITE_API_URL` (the backend URL + `/api`) |
+
+## Files
+
+- `main.tf`: the Render provider, the two resources above and the outputs `api_url` and `frontend_url`.
+- `variables.tf`: inputs. Their defaults match the live services, so a plain `terraform plan` needs only the secrets:
+
+| Variable | Default | Notes |
+| --- | --- | --- |
+| `repository_url` | `https://github.com/amineleghouil/devops-proj` | Repository connected to Render |
+| `repository_branch` | `main` | Branch Render deploys |
+| `render_region` | `oregon` | Changing it recreates the backend |
+| `api_service_name` | `devops-proj-2` | |
+| `frontend_service_name` | `gestion-rh-frontend` | |
+| `render_environment_id` | `evm-dc7fsmu7bikc73ccuhdg` | The Production environment |
+| `api_url` | empty | Set to the backend URL so the frontend gets `VITE_API_URL` |
+| `groq_model` | `openai/gpt-oss-120b` | |
+| `mongo_uri`, `jwt_secret`, `groq_api_key` | none | **Secrets**; pass them as `TF_VAR_*` environment variables |
+
+- `.terraform.lock.hcl`: pins the `render-oss/render` provider (`~> 1.9.1`) with checksums for macOS and Linux.
+- `terraform.tfstate`: local state, **git-ignored** (see [State and secrets](#state-and-secrets)).
 
 ## Prerequisites
 
-1. Install Terraform (1.5 or later); see https://developer.hashicorp.com/terraform/install. Connect your GitHub repository to your Render workspace and push the deployment changes to the branch you intend to deploy. The default repository is `amineleghouil/devops-proj`; verify Render is connected to that repository.
-2. Create a free Atlas cluster and a dedicated database user. Add your own current IP temporarily to the Atlas network access list for seeding. Add the backend service's shared outbound CIDR ranges from Render's service **Connect > Outbound** panel once the service exists. Before those ranges are available, the first deploy can fail its database health check; after allowlisting them, redeploy. See https://render.com/docs/outbound-ip-addresses. Render's ranges are shared with other customers, so use a strong, database-scoped Atlas user and synthetic data.
-3. Get the Atlas driver connection string and use `gestion_rh` as the database name. URL-encode special characters in the database password. Create a Render API key, find your workspace owner ID, and have your Groq API key ready. Never commit them or paste them into chat.
+- Terraform 1.5 or later, or Docker with the official image (no installation needed):
 
-## Configure and deploy
+  ```sh
+  alias terraform='docker run --rm -it -v "$PWD:/w" -w /w -e RENDER_API_KEY -e RENDER_OWNER_ID -e TF_VAR_mongo_uri -e TF_VAR_jwt_secret -e TF_VAR_groq_api_key -e TF_VAR_api_url hashicorp/terraform:1.9'
+  ```
 
-From this directory, set these environment variables in your terminal. Use your own values; the Atlas string includes the database username and password. `TF_VAR_jwt_secret` must be a long, random secret (for example, generate one using `openssl rand -hex 32`). Keep these values private.
+- A Render API key (Render → Account Settings → API Keys) and the workspace owner ID (`tea-…`, shown in the Render dashboard URL or by `GET https://api.render.com/v1/owners`).
+- The MongoDB Atlas connection string with the `gestion_rh` database name, the JWT secret and the Groq API key.
+
+Set them in your terminal only. Never commit them or paste them into chat or tickets.
 
 ```sh
+cd terraform
 export RENDER_API_KEY='your-render-api-key'
-export RENDER_OWNER_ID='your-render-owner-id'
+export RENDER_OWNER_ID='your-owner-id'
 export TF_VAR_mongo_uri='mongodb+srv://USER:PASSWORD@CLUSTER/gestion_rh?retryWrites=true&w=majority'
-export TF_VAR_jwt_secret='your-long-random-secret'
+export TF_VAR_jwt_secret="$(openssl rand -hex 32)"   # or the value already set on Render
 export TF_VAR_groq_api_key='your-groq-api-key'
+export TF_VAR_api_url='https://devops-proj-2.onrender.com'
+```
+
+Use the same `TF_VAR_jwt_secret` as the one already on Render; a new value logs every user out.
+
+## Everyday use
+
+```sh
 terraform init
 terraform fmt -check
 terraform validate
 terraform plan
 ```
 
-Inspect the plan: the web service must be `free` and there must be no paid resources. Once the repository is connected and pushed, apply it:
+With the live services unchanged, the plan ends with:
 
-```sh
-terraform apply
+```
+No changes. Your infrastructure matches the configuration.
 ```
 
-The initial frontend build has no API URL. After the first apply, configure the API URL and apply again. This updates the static site, which rebuilds with the correct URL:
+To change something (for example a variable or a build setting), edit the `.tf` files, run `terraform plan`, read the diff, then `terraform apply`. `terraform output` prints the two URLs.
+
+CI runs `terraform fmt -check`, `terraform init -backend=false` and `terraform validate` on every push and pull request (job `terraform` in `.github/workflows/ci.yml`).
+
+## How the existing services came under Terraform
+
+The services were first created in the Render dashboard, then imported so Terraform manages them instead of creating duplicates:
 
 ```sh
-export TF_VAR_api_url="$(terraform output -raw api_url)"
-terraform plan
-terraform apply
+terraform import render_web_service.api srv-dc7gntmc6qcc73daoad0
+terraform import render_static_site.frontend srv-dc7gqge1egvs73bcr1dg
 ```
 
-Use `terraform output -raw frontend_url` to find the site. The backend receives that frontend URL as `CLIENT_URL` on initial creation. If the backend failed to start before its Render outbound ranges were added to Atlas, trigger a redeploy in the Render dashboard after updating the Atlas access list.
+The configuration was then aligned with the live values (service names, region `oregon`, the Production environment, Dockerfile path) until `terraform plan` showed **0 to add, 0 to destroy** and only intended updates (`CLIENT_URL`, `SKIP_INSTALL_DEPS`, branch `main`). After those were applied, the plan shows no changes.
 
-Run the demo seed once from the project root, using a unique email and password for the cloud demo:
+## Starting from zero (new Render account)
 
-```sh
-cd ../backend
-export MONGO_URI="$TF_VAR_mongo_uri"
-export DEMO_ADMIN_EMAIL='admin@example.test'
-export DEMO_ADMIN_PASSWORD='choose-a-demo-password'
-npm ci
-node scripts/seedDemo.js
-```
+Remove the defaults that point at the existing services (`api_service_name`, `render_environment_id`, or set it to `null`), then:
 
-The admin seed preserves existing records and will not reset an existing password. To add the five fictional presentation accounts after the admin exists, use the same terminal session and cloud demo database:
+1. Connect the GitHub repository to the Render workspace and push `main`.
+2. In Atlas, create a free cluster, a database user limited to `gestion_rh`, and allow network access from `0.0.0.0/0`. Render's free services have no fixed outbound IP; for this academic demo the database relies on a strong, database-scoped password and synthetic data.
+3. `terraform apply` without `TF_VAR_api_url`: this creates both services, but the frontend is built without an API URL.
+4. `export TF_VAR_api_url="$(terraform output -raw api_url)"`, then `terraform apply` again: the static site rebuilds and calls the backend.
+5. Seed the demo data from the project root, as described in the main [README](../README.md) (`backend/scripts/seedDemo.js`, then `backend/scripts/seedPresentation.js` with `ALLOW_REMOTE_PRESENTATION_SEED=true`).
 
-```sh
-export DEMO_EMPLOYEE_PASSWORD='choose-a-separate-demo-password'
-export ALLOW_REMOTE_PRESENTATION_SEED=true
-node scripts/seedPresentation.js
-unset ALLOW_REMOTE_PRESENTATION_SEED
-```
+## Known issue: provider bug with free web services
 
-The presentation seed requires the `gestion_rh` database name, fails on identity collisions, and does not modify existing records. It only allows an Atlas SRV URI when the explicit opt-in is set. Keep passwords and connection strings out of Git and shared terminals. Remove your local IP from the Atlas allowlist when it is no longer needed. Visit the frontend and log in with the demo credentials. Render can redeploy automatically on Git pushes; the GitHub Actions tests run independently and do not gate deployment.
+Render Terraform provider v1.9.1 has an open issue where updating a **free** web service fails with `maintenance mode can only be configured for non-free tier services`: https://github.com/render-oss/terraform-provider-render/issues/80.
 
-The backend calls Groq directly for assistant questions and sends no MongoDB records to it. `TF_VAR_groq_model` can override the default model. Never commit the Groq key.
+In this project the static site updated normally, and the backend update was refused. Workaround used:
 
-Terraform's local state contains secrets in plaintext even when inputs are marked sensitive. Never commit, share, or upload the state or saved plan files; protect the machine and keep a secure backup of the state. If credentials are compromised, rotate them. Review any plan before applying; destroying resources removes the Render services but not the separately managed Atlas cluster.
+1. Make the same change on the backend in the Render dashboard or through the Render API (here: branch → `main` and adding `CLIENT_URL`).
+2. Resync Terraform's state and check that the code and Render agree:
 
-## Free-tier limitations
+   ```sh
+   terraform apply -refresh-only
+   terraform plan    # No changes
+   ```
 
-The API sleeps after inactivity, so startup can take about a minute. The in-process attendance cron does not run while the API sleeps. Free Render services block common SMTP ports, so email activation and password reset need a compatible alternative. Monitor usage to avoid exceeding included build and bandwidth limits; paid overages can apply if a payment method is present. See https://render.com/docs/free.
+Never switch to a paid plan or destroy the service to get around this error.
 
-The Render Terraform provider v1.9.1 has an open issue where updates to free web services can fail with a maintenance-mode error, even when maintenance mode is not configured: https://github.com/render-oss/terraform-provider-render/issues/80. The two-step setup above avoids updating the backend just to connect the frontend. If a later backend configuration update hits this issue, do not switch to a paid plan or destroy the service automatically; check the issue for a fixed provider or update the affected settings in Render and reconcile Terraform deliberately.
+## State and secrets
+
+- `terraform.tfstate` is stored locally and is git-ignored (`*.tfstate`, `*.tfvars` in `.gitignore`). It contains the secrets in plain text even though the variables are marked `sensitive`.
+- Keep a private backup of it. Without it, Terraform no longer knows it manages the services (they can be imported again as shown above).
+- If a key or password leaks, rotate it at its source (Render, Groq, Atlas), update the `TF_VAR_*` value and run `terraform apply`.
+
+## Presentation demo (about 2 minutes)
+
+1. Open `main.tf` and walk through the two resources and the environment variables.
+2. Run `terraform plan`: "No changes. Your infrastructure matches the configuration." The code describes exactly what runs on Render.
+3. Show the `terraform` job passing in GitHub Actions (format and validation on every push).
+4. Optional: change a harmless value (for example `NODE_VERSION = "22"` → `"22.12"` on the static site), run `terraform plan` to show a one-line diff, then revert the change without applying.
+
+## Free-tier limits
+
+- The backend sleeps after 15 minutes without traffic; the first request then takes 30–60 seconds. The `Keep Render API awake` workflow (`.github/workflows/keep-alive.yml`) pings `/health` every 10 minutes to prevent this.
+- Free instances share 750 hours a month per workspace, enough for one always-on service.
+- Free services block outgoing SMTP ports, so activation and password-reset emails need another provider.
+- See https://render.com/docs/free.
