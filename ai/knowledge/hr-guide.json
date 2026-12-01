@@ -2,36 +2,89 @@
   {
     "id": "leave-request",
     "title": "Demander un congé",
-    "text": "Dans Congés, un collaborateur peut créer une demande en indiquant le type de congé, les dates et le motif. Une fiche employé doit être associée à son compte. La date de début ne peut pas être passée, la date de fin doit suivre la date de début et une demande en attente ou approuvée ne peut pas chevaucher la même période. La demande est ensuite en attente de décision."
+    "text": "Dans Congés, un collaborateur peut créer une demande en indiquant le type de congé, les dates et le motif. Une fiche employé doit être associée à son compte. La date de début ne peut pas être passée, la date de fin doit suivre la date de début et une demande en attente ou approuvée ne peut pas chevaucher la même période. La demande est ensuite en attente de décision.",
+    "keywords": [
+      "demander congés vacances dates soumettre create apply time off annual days"
+    ]
   },
   {
     "id": "leave-review",
     "title": "Suivre et gérer les congés",
-    "text": "Dans Congés, les collaborateurs consultent leurs propres demandes. Les administrateurs consultent les demandes et peuvent les approuver ou les refuser. Une demande en attente peut être modifiée par son auteur ou un administrateur. Contactez le service RH pour connaître les règles et soldes de congés de votre entreprise."
+    "text": "Dans Congés, les collaborateurs consultent leurs propres demandes. Les administrateurs consultent les demandes et peuvent les approuver ou les refuser. Une demande en attente peut être modifiée par son auteur ou un administrateur. Contactez le service RH pour connaître les règles et soldes de congés de votre entreprise.",
+    "keywords": [
+      "annuler modifier supprimer approuver refuser statut pending approve reject suivi"
+    ]
   },
   {
     "id": "attendance",
     "title": "Présences et pointage",
-    "text": "La page Présences & Pointage permet d'accéder au pointage et à l'historique. Le pointage peut utiliser la localisation et les horaires configurés. En cas de problème de localisation ou d'anomalie, contactez un administrateur RH."
+    "text": "La page Présences & Pointage permet d'accéder au pointage et à l'historique. Le pointage peut utiliser la localisation et les horaires configurés. En cas de problème de localisation ou d'anomalie, contactez un administrateur RH.",
+    "keywords": [
+      "arrivée départ pointer horaires clock in out check in"
+    ]
   },
   {
     "id": "absence",
     "title": "Absences et retards",
-    "text": "La page Absences permet de consulter les absences et retards. Les règles de gestion et de justification dépendent de votre organisation ; pour connaître votre situation personnelle, contactez le service RH."
+    "text": "La page Absences permet de consulter les absences et retards. Les règles de gestion et de justification dépendent de votre organisation ; pour connaître votre situation personnelle, contactez le service RH.",
+    "keywords": [
+      "retard justification absent late delay"
+    ]
   },
   {
     "id": "account",
     "title": "Compte et mot de passe",
-    "text": "Sur la page de connexion, le lien Mot de passe oublié permet de demander une réinitialisation. Le lien envoyé par e-mail permet ensuite de définir un nouveau mot de passe. Les paramètres du compte permettent également de changer le mot de passe."
+    "text": "Sur la page de connexion, le lien Mot de passe oublié permet de demander une réinitialisation. Le lien envoyé par e-mail permet ensuite de définir un nouveau mot de passe. Les paramètres du compte permettent également de changer le mot de passe.",
+    "keywords": [
+      "mot de passe oublié réinitialiser connexion password reset login"
+    ]
   },
   {
     "id": "suggestions",
     "title": "Boîte à idées",
-    "text": "La Boîte à idées permet aux collaborateurs de partager des suggestions dans l'application."
+    "text": "La Boîte à idées permet aux collaborateurs de partager des suggestions dans l'application.",
+    "keywords": [
+      "idée proposition idea feedback"
+    ]
   },
   {
     "id": "admin",
     "title": "Administration RH",
-    "text": "Les administrateurs disposent des pages Collaborateurs, Postes, Départements, Contrats et Documents pour gérer les données RH. L'accès à ces pages est réservé aux administrateurs."
+    "text": "Les administrateurs disposent des pages Collaborateurs, Postes, Départements, Contrats et Documents pour gérer les données RH. L'accès à ces pages est réservé aux administrateurs.",
+    "keywords": [
+      "employés collaborateurs documents departments contrats postes administrateur"
+    ]
+  },
+  {
+    "id": "dashboard",
+    "title": "Tableau de bord",
+    "text": "Le tableau de bord affiche des informations adaptées au rôle connecté. Les administrateurs y consultent des indicateurs RH ; les collaborateurs y retrouvent notamment leur pointage et leurs demandes de congé.",
+    "keywords": [
+      "dashboard statistiques accueil indicateurs overview home"
+    ]
+  },
+  {
+    "id": "employee-record",
+    "title": "Fiches collaborateurs et postes",
+    "text": "Les administrateurs utilisent les pages Collaborateurs, Départements et Postes pour consulter et gérer les fiches et les affectations. Un poste peut être affecté à un seul collaborateur à la fois.",
+    "keywords": [
+      "fiche employé équipe service affectation position employee department"
+    ]
+  },
+  {
+    "id": "contracts-documents",
+    "title": "Contrats et documents",
+    "text": "Les pages Contrats et Documents sont accessibles aux administrateurs pour gérer les dossiers RH. Les informations contractuelles et les documents dépendent des données saisies dans l'application.",
+    "keywords": [
+      "contract dossier contrat document administratif"
+    ]
+  },
+  {
+    "id": "security",
+    "title": "Connexion et confidentialité",
+    "text": "Connectez-vous avec votre adresse e-mail et votre mot de passe. Certaines pages sont réservées aux administrateurs. Ne partagez pas de données personnelles ou confidentielles avec l'assistant : les questions sont envoyées à un service d'IA externe.",
+    "keywords": [
+      "connexion login sign in confidential privacy confidentialité données personnelles"
+    ]
   }
 ]

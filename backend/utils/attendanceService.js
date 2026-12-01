@@ -592,7 +592,7 @@ async function recordHalfDayUnjustifiedAbsence({
   }
 
   // Ne jamais créer d'absence si aucun collaborateur réel n'est rattaché
-  if (!empId) {
+  if (!empId || !user?._id) {
     return null;
   }
 
@@ -756,15 +756,8 @@ async function detectAndSyncUnjustifiedAbsences(targetDate = new Date()) {
       role: { $ne: "admin" },
     });
 
-    if (!user) {
-      user = {
-        _id: null,
-        employee: emp,
-        role: "employe",
-        name: `${emp.prenom} ${emp.nom}`,
-        email: emp.email,
-      };
-    }
+    // Attendance requires a real user; an unlinked employee cannot be auto-pointed.
+    if (!user) continue;
 
     // Vérifier si un congé approuvé couvre aujourd'hui
     const leave = await Leave.findOne({

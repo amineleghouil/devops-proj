@@ -36,3 +36,22 @@ test('reports missing credentials and provider errors', async t => {
   t.mock.method(global, 'fetch', async () => ({ ok: false, status: 401 }));
   await assert.rejects(answerQuestion('Comment demander un congé ?'), { status: 502 });
 });
+
+test('retrieves relevant sections for French variants and English account questions', () => {
+  for (const [question, id] of [
+    ['Je veux demander des vacances', 'leave-request'],
+    ['How do I reset my password?', 'account'],
+    ['Où voir mes présences et retards ?', 'attendance'],
+    ['Où trouver le tableau de bord ?', 'dashboard'],
+  ]) {
+    assert.ok(retrieve(question).some(source => source.id === id), `${question} should find ${id}`);
+  }
+});
+
+test('handles rate limits and empty model responses', async t => {
+  process.env.GROQ_API_KEY = 'test-key';
+  const spy = t.mock.method(global, 'fetch', async () => ({ ok: false, status: 429 }));
+  await assert.rejects(answerQuestion('Comment demander un congé ?'), { status: 429 });
+  spy.mock.mockImplementation(async () => ({ ok: true, json: async () => ({ choices: [] }) }));
+  await assert.rejects(answerQuestion('Comment demander un congé ?'), { status: 502 });
+});
