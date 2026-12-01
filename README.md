@@ -1,6 +1,6 @@
 # Gestion RH
 
-An academic HR management application with a React frontend, an Express API, and MongoDB. Docker Compose runs the complete application locally; GitHub Actions checks the backend tests, frontend build, and container builds.
+An academic HR management application with a React frontend, an Express API, MongoDB, and a separate AI service. Docker Compose runs all four containers locally; GitHub Actions checks the backend and AI tests, frontend build, and container builds.
 
 ## Prerequisites
 
@@ -34,10 +34,16 @@ Activation and password-reset emails require `SMTP_USER`, `SMTP_PASS`, and optio
 
 The archive in `mongo-backup/gestion_rh.archive` is not imported automatically and may contain real data. To restore it intentionally, first back up any existing database, inspect the archive and MongoDB tools compatibility, then follow MongoDB's `mongorestore` instructions. A restore can overwrite or conflict with existing records.
 
+## HR guide assistant
+
+The authenticated **Assistant RH** page answers questions using a small, curated application guide in `ai/knowledge/hr-guide.json`. The backend authenticates users and forwards questions to the AI container, which retrieves guide sections and sends them with the question to Groq. It does not search employee records or uploaded documents. Avoid submitting confidential or personal information. It may be wrong and cannot determine company policy or leave balances.
+
+To enable it locally, set `GROQ_API_KEY` in the ignored root `.env` file and run `docker compose up -d --build`. `GROQ_MODEL` is optional. The key is supplied only to the AI container. Questions without matching guide sections receive a local fallback, while a missing key produces a configuration message. Tests mock Groq, so CI does not need a real API key or call the external service. The AI service is reachable only inside the Compose network; if it is unavailable, the rest of the application can still run.
+
 ## Development and tests
 
-With Node.js 22 installed, run `npm ci` in both `backend` and `frontend`. Set `MONGO_URI` and `JWT_SECRET` for the backend, then run `npm run dev` in each directory. Vite proxies `/api` to `localhost:5000` during development.
+With Node.js 22 installed, run `npm ci` in both `backend` and `frontend`. Set `MONGO_URI` and `JWT_SECRET` for the backend, run `npm run dev` in each directory, and run `npm start` in `ai` with `GROQ_API_KEY` in its environment. The backend defaults to the AI service at `http://localhost:5001`; override `AI_SERVICE_URL` if necessary. Vite proxies `/api` to `localhost:5000` during development.
 
-Run backend tests with `npm test` in `backend`, using a dedicated test database via `MONGO_URI` and a test `JWT_SECRET`; tests must not point at data you need. Run `npm run build` in `frontend` to verify the frontend. The GitHub Actions workflow provides its own MongoDB service and performs both checks plus container builds.
+Run backend tests with `npm test` in `backend`, using a dedicated test database via `MONGO_URI` and a test `JWT_SECRET`; tests must not point at data you need. Run `npm test` in `ai` and `npm run build` in `frontend`. GitHub Actions performs these checks plus container builds.
 
-Terraform and automated deployment are future phases: choose a hosting provider, budget, registry, and Terraform state storage before implementing them.
+The existing [Render Terraform configuration](terraform/README.md) covers the frontend and backend only. A cloud deployment needs a separately hosted AI service and `AI_SERVICE_URL` configured on the backend before the assistant can work there.
