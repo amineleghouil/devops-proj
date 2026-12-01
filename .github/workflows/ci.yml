@@ -35,6 +35,9 @@ jobs:
         env:
           MONGO_URI: mongodb://127.0.0.1:27017/gestion_rh_test
           JWT_SECRET: ci-test-secret
+      - name: Run AI service tests
+        working-directory: ai
+        run: npm test
       - name: Install frontend dependencies
         working-directory: frontend
         run: npm ci
