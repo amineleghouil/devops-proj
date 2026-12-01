@@ -11,9 +11,9 @@ variable "repository_branch" {
 }
 
 variable "render_region" {
-  description = "Render backend region."
+  description = "Render backend region (cannot be changed in place; changing it recreates the service)."
   type        = string
-  default     = "frankfurt"
+  default     = "oregon"
 }
 
 variable "mongo_uri" {
@@ -44,4 +44,22 @@ variable "groq_model" {
   description = "Groq model used by the assistant."
   type        = string
   default     = "openai/gpt-oss-120b"
+}
+
+variable "api_service_name" {
+  description = "Name of the Render web service running the API."
+  type        = string
+  default     = "devops-proj-2"
+}
+
+variable "frontend_service_name" {
+  description = "Name of the Render static site serving the frontend."
+  type        = string
+  default     = "gestion-rh-frontend"
+}
+
+variable "render_environment_id" {
+  description = "Render project environment the services belong to (null to leave them outside any project)."
+  type        = string
+  default     = "evm-dc7fsmu7bikc73ccuhdg"
 }

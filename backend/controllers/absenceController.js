@@ -1,19 +1,12 @@
 const Absence = require("../models/Absence");
 const Employee = require("../models/Employee");
 const Attendance = require("../models/Attendance");
-const { detectAndSyncUnjustifiedAbsences, syncPastBusinessDays } = require("../utils/attendanceService");
+const { requestBackgroundSync } = require("../utils/attendanceService");
 
 const getAbsences = async (req, res) => {
   try {
-    // Synchroniser en temps réel les absences de pointage non justifiées
-    try {
-      await detectAndSyncUnjustifiedAbsences(new Date());
-      if (req.user && req.user.role === "admin") {
-        await syncPastBusinessDays(25);
-      }
-    } catch (e) {
-      console.error("Erreur sync absences non justifiées:", e.message);
-    }
+    // Synchronisation du jour en arrière-plan (le rattrapage des jours passés est fait par le cron)
+    requestBackgroundSync(new Date());
 
     const filter = {};
 
