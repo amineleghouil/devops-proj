@@ -29,3 +29,30 @@ test('returns a safe error if the AI service is unavailable', async () => {
   expect(response.status).toBe(502);
   expect(response.body.message).not.toContain('network details');
 });
+
+test('supports the embedded assistant without exposing a separate service', async () => {
+  process.env.AI_EMBEDDED = 'true';
+  const assistant = require('../../../ai/services/hrAssistant');
+  const spy = jest.spyOn(assistant, 'answerQuestion').mockResolvedValue({ answer: 'Ouvrez Congés.', sources: [] });
+  try {
+    const response = await request(app).post('/assistant/ask').set('Authorization', 'Bearer test').send({ question: 'congé' });
+    expect(response.status).toBe(200);
+    expect(response.body.answer).toBe('Ouvrez Congés.');
+    expect(spy).toHaveBeenCalledWith('congé');
+  } finally {
+    delete process.env.AI_EMBEDDED;
+  }
+});
+
+test('does not expose internal embedded assistant errors', async () => {
+  process.env.AI_EMBEDDED = 'true';
+  const assistant = require('../../../ai/services/hrAssistant');
+  jest.spyOn(assistant, 'answerQuestion').mockRejectedValue(new Error('internal details'));
+  try {
+    const response = await request(app).post('/assistant/ask').set('Authorization', 'Bearer test').send({ question: 'congé' });
+    expect(response.status).toBe(502);
+    expect(response.body.message).not.toContain('internal details');
+  } finally {
+    delete process.env.AI_EMBEDDED;
+  }
+});

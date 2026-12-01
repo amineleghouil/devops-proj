@@ -23,16 +23,19 @@ resource "render_web_service" "api" {
       repo_url        = var.repository_url
       branch          = var.repository_branch
       auto_deploy     = true
-      context         = "./backend"
-      dockerfile_path = "./backend/dockerfile"
+      context         = "."
+      dockerfile_path = "./backend/Dockerfile.render"
     }
   }
 
   env_vars = {
-    NODE_ENV   = { value = "production" }
-    MONGO_URI  = { value = var.mongo_uri }
-    JWT_SECRET = { value = var.jwt_secret }
-    CLIENT_URL = { value = render_static_site.frontend.url }
+    NODE_ENV     = { value = "production" }
+    MONGO_URI    = { value = var.mongo_uri }
+    JWT_SECRET   = { value = var.jwt_secret }
+    CLIENT_URL   = { value = render_static_site.frontend.url }
+    AI_EMBEDDED  = { value = "true" }
+    GROQ_API_KEY = { value = var.groq_api_key }
+    GROQ_MODEL   = { value = var.groq_model }
   }
 }
 

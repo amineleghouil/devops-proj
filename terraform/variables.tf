@@ -1,7 +1,7 @@
 variable "repository_url" {
   description = "GitHub repository connected to the Render workspace."
   type        = string
-  default     = "https://github.com/Amine-Rahmani-19112002/gestion-rh"
+  default     = "https://github.com/amineleghouil/devops-proj"
 }
 
 variable "repository_branch" {
@@ -32,4 +32,16 @@ variable "api_url" {
   description = "Public API URL; set this to the api_url output after the first apply."
   type        = string
   default     = ""
+}
+
+variable "groq_api_key" {
+  description = "Groq API key for the HR guide assistant."
+  type        = string
+  sensitive   = true
+}
+
+variable "groq_model" {
+  description = "Groq model used by the assistant."
+  type        = string
+  default     = "openai/gpt-oss-120b"
 }

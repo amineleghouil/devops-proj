@@ -1,0 +1,13 @@
+.git
+.gitignore
+.env
+.env.*
+**/.env
+**/.env.*
+**/node_modules
+**/.terraform
+**/*.tfstate*
+**/*.tfvars*
+frontend
+mongo-backup
+.playwright-cli

@@ -30,7 +30,7 @@ The MongoDB service is internal to Compose and has no authentication; this setup
 
 ## Presentation data
 
-The local-only presentation seed adds five fictional employee accounts, departments, positions, contracts, leave requests and attendance examples. It inserts missing demo records only and stops if a demo email, employee number or department name belongs to an existing record. It does not update existing passwords. Use it only with the local Docker stack and an active demo admin:
+The presentation seed adds five fictional employee accounts, departments, positions, contracts, leave requests and attendance examples. It inserts missing demo records only and stops if a demo email, employee number or department name belongs to an existing record. It does not update existing passwords. By default it targets only the local Docker database and requires an active demo admin:
 
 ```sh
 # Set a local demo password of at least 10 characters; do not commit it.
@@ -38,7 +38,7 @@ export DEMO_EMPLOYEE_PASSWORD='choose-a-local-demo-password'
 docker compose exec -e DEMO_EMPLOYEE_PASSWORD backend node scripts/seedPresentation.js
 ```
 
-The script prints the five `example.test` login addresses. Use the password set above for newly created demo employees. Running the script again leaves existing records unchanged. Dates are relative to the first run; they are not refreshed by later runs. The data is fictional and stays in the local MongoDB volume.
+The script prints the five `example.test` login addresses. Use the password set above for newly created demo employees. Running the script again leaves existing records unchanged. Dates are relative to the first run; they are not refreshed by later runs. The data is fictional. The local run writes only to the local MongoDB volume. Cloud seeding requires the explicit opt-in described in the Render deployment guide.
 
 ## Email and backup
 
@@ -58,6 +58,6 @@ With Node.js 22 installed, run `npm ci` in both `backend` and `frontend`. Set `M
 
 Run backend tests with `npm test` in `backend`, using a dedicated test database via `MONGO_URI` and a test `JWT_SECRET`; tests must not point at data you need. Run `npm test` in `ai` and `npm run build` in `frontend`. GitHub Actions performs these checks plus container builds.
 
-The existing [Render Terraform configuration](terraform/README.md) covers the frontend and backend only. A cloud deployment needs a separately hosted AI service and `AI_SERVICE_URL` configured on the backend before the assistant can work there.
+The [Render Terraform configuration](terraform/README.md) deploys the frontend and a backend image that includes the AI assistant. The backend requires a Groq API key in its Render environment; MongoDB Atlas is configured separately.
 
 For a distinction between reconstructed commit dates and actual pull request merges, see the [DevOps project timeline](docs/devops-timeline.md).
