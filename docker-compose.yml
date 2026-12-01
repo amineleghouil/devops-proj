@@ -1,44 +1,65 @@
 services:
   mongodb:
     image: mongo:7
-    container_name: gestionrh-mongodb
     restart: unless-stopped
-    ports:
-      - "27017:27017"
     volumes:
       - mongodb_data:/data/db
-    networks:
-      - gestionrh-network
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
   backend:
-    build:
-      context: ./backend
-    container_name: gestionrh-backend
+    build: ./backend
     restart: unless-stopped
-    ports:
-      - "5000:5000"
     environment:
       PORT: 5000
       MONGO_URI: mongodb://mongodb:27017/gestion_rh
-      JWT_SECRET: gestion_rh_docker_secret
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
+      CLIENT_URL: ${CLIENT_URL:-http://localhost:8080}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
+      SMTP_SERVICE: ${SMTP_SERVICE:-gmail}
+      DEMO_ADMIN_EMAIL: ${DEMO_ADMIN_EMAIL:-admin@example.test}
+      DEMO_ADMIN_PASSWORD: ${DEMO_ADMIN_PASSWORD:-}
+      AI_SERVICE_URL: http://ai:5001
     depends_on:
-      - mongodb
-    networks:
-      - gestionrh-network
+      mongodb:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:5000/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+
+  ai:
+    build: ./ai
+    restart: unless-stopped
+    environment:
+      PORT: 5001
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      GROQ_MODEL: ${GROQ_MODEL:-openai/gpt-oss-20b}
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:5001/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
   frontend:
-    build:
-      context: ./frontend
-    container_name: gestionrh-frontend
+    build: ./frontend
     restart: unless-stopped
     ports:
-      - "5173:5173"
-    environment:
-      VITE_API_URL: http://localhost:5000/api
+      - "${APP_PORT:-8080}:80"
     depends_on:
-      - backend
-    networks:
-      - gestionrh-network
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
 volumes:
   mongodb_data:
-networks:
-  gestionrh-network:
-    driver: bridge
