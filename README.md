@@ -28,6 +28,18 @@ Use `docker compose ps` to check health, `docker compose logs -f` to inspect log
 
 The MongoDB service is internal to Compose and has no authentication; this setup is intended for local academic demonstrations, not direct production deployment. Attendance geolocation and IP rules are application defaults and may mark a demonstration clock-in as anomalous.
 
+## Presentation data
+
+The local-only presentation seed adds five fictional employee accounts, departments, positions, contracts, leave requests and attendance examples. It inserts missing demo records only and stops if a demo email, employee number or department name belongs to an existing record. It does not update existing passwords. Use it only with the local Docker stack and an active demo admin:
+
+```sh
+# Set a local demo password of at least 10 characters; do not commit it.
+export DEMO_EMPLOYEE_PASSWORD='choose-a-local-demo-password'
+docker compose exec -e DEMO_EMPLOYEE_PASSWORD backend node scripts/seedPresentation.js
+```
+
+The script prints the five `example.test` login addresses. Use the password set above for newly created demo employees. Running the script again leaves existing records unchanged. Dates are relative to the first run; they are not refreshed by later runs. The data is fictional and stays in the local MongoDB volume.
+
 ## Email and backup
 
 Activation and password-reset emails require `SMTP_USER`, `SMTP_PASS`, and optionally `SMTP_SERVICE` in `.env`. Without SMTP credentials those email-dependent flows cannot send messages. Set `CLIENT_URL` to the URL recipients will use.
@@ -38,7 +50,7 @@ The archive in `mongo-backup/gestion_rh.archive` is not imported automatically a
 
 The authenticated **Assistant RH** page answers questions using a small, curated application guide in `ai/knowledge/hr-guide.json`. The backend authenticates users and forwards questions to the AI container, which retrieves guide sections and sends them with the question to Groq. It does not search employee records or uploaded documents. Avoid submitting confidential or personal information. It may be wrong and cannot determine company policy or leave balances.
 
-To enable it locally, set `GROQ_API_KEY` in the ignored root `.env` file and run `docker compose up -d --build`. `GROQ_MODEL` is optional. The key is supplied only to the AI container. Questions without matching guide sections receive a local fallback, while a missing key produces a configuration message. Tests mock Groq, so CI does not need a real API key or call the external service. The AI service is reachable only inside the Compose network; if it is unavailable, the rest of the application can still run.
+To enable it locally, set `GROQ_API_KEY` in the ignored root `.env` file and run `docker compose up -d --build`. `GROQ_MODEL` is optional and defaults to `openai/gpt-oss-120b`; set it to `openai/gpt-oss-20b` if your Groq account or rate limits require it. The key is supplied only to the AI container. Questions without matching guide sections receive a local fallback, while a missing key produces a configuration message. Tests mock Groq, so CI does not need a real API key or call the external service. The AI service is reachable only inside the Compose network; if it is unavailable, the rest of the application can still run.
 
 ## Development and tests
 
